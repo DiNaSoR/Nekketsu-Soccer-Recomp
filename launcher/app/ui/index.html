@@ -9,37 +9,66 @@
   <script src="errtrap.js"></script>
   <script src="pixel.js" defer></script>
   <script src="keys.js" defer></script>
-  <script src="sound.js" defer></script>
-  <script src="stadium.js" defer></script>
   <script src="match.js" defer></script>
+  <script src="assets.js" defer></script>
+  <script src="sound.js" defer></script>
+  <script src="audio.js" defer></script>
+  <script src="stadium.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body data-screen="boot">
   <canvas id="stadium" aria-hidden="true"></canvas>
+
+  <!-- Painted scenes behind the screens; each falls back to CSS (or the pixel stadium) while its picture is missing. -->
+  <div id="scenes" aria-hidden="true">
+    <div class="scene scene--room" data-scene="room">
+      <img class="scene-img" data-art="crt-room" alt="">
+    </div>
+    <div class="scene scene--title" data-scene="title">
+      <div class="parallax"><img class="scene-img" data-art="keyart" alt=""></div>
+      <div class="flood"><i></i><i></i></div>
+    </div>
+    <div class="scene scene--options" data-scene="options"></div>
+    <div class="scene scene--stadium" data-scene="stadium">
+      <img class="scene-img" data-art="stadium-night" alt="">
+    </div>
+    <div class="scene scene--locker" data-scene="locker">
+      <img class="scene-img" data-art="locker-room" alt="">
+    </div>
+  </div>
   <div id="shade" aria-hidden="true"></div>
+  <div id="grain" aria-hidden="true"></div>
 
   <div id="app">
     <main id="screens">
 
-      <!-- First run: the player's own copy of the game -->
+      <!-- First run: a game room at night; the TV asks for the player's own cartridge -->
       <section class="screen" id="scr-first" data-screen="first-run" hidden aria-labelledby="first-h">
-        <div class="first">
-          <div class="brand brand--small" aria-hidden="true">
+        <div class="tv" id="tv">
+          <div class="tv-case" aria-hidden="true"><i class="tv-knob"></i><i class="tv-knob"></i><i class="tv-grill"></i></div>
+          <div class="tv-screen" id="dropzone">
+            <div class="tv-content">
+              <h1 id="first-h" class="tv-title" data-px="INSERT YOUR GAME" data-px-style="tv">Insert your game</h1>
+              <p class="drop-lead">Drop your own copy of the game (<b>.nes</b>) on this window</p>
+              <p class="drop-big" aria-hidden="true">Let go to insert it!</p>
+              <button class="btn btn--gold tv-btn" id="choose-rom" data-default>Choose file…</button>
+              <p class="rom-msg" id="rom-msg" role="status" aria-live="polite"></p>
+            </div>
+            <div class="tv-glass" aria-hidden="true"></div>
+            <div class="tv-power" aria-hidden="true"></div>
+          </div>
+        </div>
+        <div class="props" aria-hidden="true">
+          <img class="prop-console" data-art="console" alt="">
+          <div class="prop-cart">
+            <img data-art="cartridge" alt="">
+            <span class="prop-cart-px" data-icon="cartridge"></span>
+          </div>
+        </div>
+        <div class="first-card">
+          <div class="first-brand" aria-hidden="true">
             <span class="logo-line" data-px="NEKKETSU SOCCER" data-px-style="logo"></span>
             <span class="ribbon"><span>Recomp</span></span>
-          </div>
-          <div class="dropzone" id="dropzone">
-            <div class="slot" aria-hidden="true">
-              <span class="slot-back"></span>
-              <span class="slot-cart" data-icon="cartridge"></span>
-              <span class="slot-mouth"><i></i></span>
-            </div>
-            <h1 id="first-h" class="pxh pxh--plain" data-px="INSERT YOUR GAME">Insert your game</h1>
-            <p class="drop-lead">Drop your own copy of the game, a <b>.nes</b> file, on this window</p>
-            <p class="drop-big" aria-hidden="true">Let go to insert it!</p>
-            <div class="drop-or" aria-hidden="true"><span>or</span></div>
-            <button class="btn btn--gold btn--xl" id="choose-rom" data-default>Choose file…</button>
-            <p class="rom-msg" id="rom-msg" role="status" aria-live="polite"></p>
           </div>
           <p class="privacy"><span class="ico-lock" data-icon="lock"></span>Your file is only copied into the program folder. It never leaves this computer.</p>
           <p class="which">The game: <b>Nekketsu Koukou Dodgeball-bu: Soccer-hen</b> (Famicom, Japan, 1990), unmodified &middot; 262,160 bytes. Its sequel and <i>Nintendo World Cup</i> do not work.</p>
@@ -48,15 +77,21 @@
 
       <!-- Home: the title screen -->
       <section class="screen" id="scr-home" data-screen="home" hidden aria-labelledby="home-h">
-        <div class="home">
-          <header class="brand">
-            <span class="stamp" aria-hidden="true">熱血</span>
-            <h1 class="logo" id="home-h"><span class="sr">Nekketsu Soccer Recomp</span>
+        <div class="title">
+          <h1 class="title-logo" id="home-h">
+            <span class="sr">Nekketsu Soccer Recomp</span>
+            <img class="logo-img" data-art="logo" alt="">
+            <span class="logo-px" aria-hidden="true">
+              <span class="stamp">熱血</span>
               <span class="logo-line" data-px="NEKKETSU" data-px-style="logo"></span>
               <span class="logo-line" data-px="SOCCER" data-px-style="logo"></span>
-            </h1>
-            <span class="ribbon" aria-hidden="true"><span>Recomp</span></span>
-          </header>
+              <span class="ribbon"><span>Recomp</span></span>
+            </span>
+          </h1>
+          <button class="push-start" id="push-start" type="button">
+            <span class="push-px" data-px="PUSH START" data-px-style="push">Push start</span>
+            <small>Enter · Ⓐ · Start · click</small>
+          </button>
           <nav class="menu" id="menu" aria-label="Main menu">
             <button class="mi" id="mi-kickoff" data-help="Start the game from its title screen.">
               <span class="mi-cursor" data-icon="ball"></span><span class="mi-ico" data-icon="play"></span>
@@ -78,6 +113,8 @@
               <span class="mi-label" data-px="QUIT" data-px-style="menu">Quit</span></button>
           </nav>
           <p class="menu-help" id="menu-help" aria-hidden="true">&nbsp;</p>
+        </div>
+        <div class="title-side">
           <p class="alert" id="engine-missing" role="alert" hidden>The game engine is missing. Make sure you extracted the whole folder.</p>
           <div class="native" id="native" hidden>
             <div class="native-row">
@@ -92,11 +129,12 @@
       </section>
 
       <!-- Settings -->
-      <section class="screen" id="scr-settings" data-screen="settings" hidden aria-labelledby="set-h">
+      <section class="screen screen--options" id="scr-settings" data-screen="settings" hidden aria-labelledby="set-h">
         <header class="head head--red">
           <button class="btn-back" data-back><span data-icon="back"></span>Back</button>
           <h1 class="pxh" id="set-h" data-px="SETTINGS">Settings</h1>
           <span class="saved" data-saved aria-live="polite"></span>
+          <button class="btn btn--ghost btn--small head-act" id="reset">Restore defaults</button>
         </header>
         <div class="body settings">
           <section class="panel shapes-panel" aria-labelledby="shape-h">
@@ -128,22 +166,27 @@
             </div>
           </section>
           <section class="panel sound-panel" aria-labelledby="snd-h">
-            <h2 class="panel-h" id="snd-h">Sound</h2>
-            <div class="volume">
-              <span class="vol-ico" data-icon="speaker"></span>
-              <input type="range" id="volume" min="0" max="100" step="1" aria-labelledby="snd-h">
-              <output id="volume-out" for="volume">100%</output>
+            <h2 class="panel-h" id="snd-h">Sound
+              <span class="mute">
+                <button class="switch switch--small" role="switch" id="sw-mute" aria-labelledby="mute-l"><span class="knob"></span></button>
+                <b id="mute-l">Mute the launcher</b>
+              </span>
+            </h2>
+            <div class="snd-grid">
+              <label class="snd-row" for="volume"><span class="snd-l">Game</span><span class="vol-ico" data-icon="speaker"></span>
+                <input type="range" id="volume" min="0" max="100" step="1"><output id="volume-out" for="volume">100%</output></label>
+              <label class="snd-row" for="music-vol"><span class="snd-l">Music</span><span class="vol-ico" data-icon="speaker"></span>
+                <input type="range" id="music-vol" min="0" max="100" step="1"><output id="music-out" for="music-vol">70%</output></label>
+              <label class="snd-row" for="sfx-vol"><span class="snd-l">Sounds</span><span class="vol-ico" data-icon="speaker"></span>
+                <input type="range" id="sfx-vol" min="0" max="100" step="1"><output id="sfx-out" for="sfx-vol">80%</output></label>
             </div>
+            <p class="note">Game: the game's own volume. Music and Sounds: this launcher's, kept on this computer.</p>
           </section>
-          <div class="settings-foot">
-            <p class="note">Every change is saved at once.</p>
-            <button class="btn btn--ghost" id="reset">Restore defaults</button>
-          </div>
         </div>
       </section>
 
       <!-- Controls -->
-      <section class="screen" id="scr-controls" data-screen="controls" hidden aria-labelledby="ctl-h">
+      <section class="screen screen--options" id="scr-controls" data-screen="controls" hidden aria-labelledby="ctl-h">
         <header class="head head--blue">
           <button class="btn-back" data-back><span data-icon="back"></span>Back</button>
           <h1 class="pxh" id="ctl-h" data-px="CONTROLS">Controls</h1>
@@ -169,8 +212,12 @@
               </div>
               <div id="bind-rows"></div>
             </div>
-            <aside class="panel padview" aria-label="Gamepad">
-              <h2 class="panel-h">Gamepad</h2>
+            <aside class="panel padview" aria-label="The game's pad">
+              <h2 class="panel-h">The game's pad <span class="pad-try">Try your buttons</span></h2>
+              <div class="pad8" id="pad8" aria-hidden="true">
+                <img class="pad8-img" data-art="controller" alt="">
+                <div class="pad8-hots" id="pad8-hots"></div>
+              </div>
               <div class="pad-art" id="pad-art"></div>
               <p class="pad-caption" id="pad-caption">&nbsp;</p>
               <p class="pad-status" id="pad-status"></p>
@@ -188,12 +235,12 @@
           <span class="tag tag--lan">Local network</span>
         </header>
         <div class="body browse">
-          <section class="panel rooms-panel" aria-labelledby="rooms-h">
-            <h2 class="panel-h" id="rooms-h">Rooms on your network <span class="live"><i></i>Live</span></h2>
+          <section class="ledboard rooms-panel" aria-labelledby="rooms-h">
+            <h2 class="led-head" id="rooms-h"><span class="sr">Rooms on your network</span><span class="led-title" id="rooms-led" aria-hidden="true"></span><span class="live"><i></i>Live</span></h2>
             <div class="rooms-scroll">
               <ul class="rooms" id="rooms"></ul>
               <div class="rooms-empty" id="rooms-empty">
-                <span class="radar" aria-hidden="true"><i></i><span data-icon="ball"></span></span>
+                <span class="led-marquee" id="rooms-marquee" aria-hidden="true"></span>
                 <b>Looking for rooms…</b>
                 <small>Rooms on this network show up here by themselves. Not there? Ask the host for the room code.</small>
               </div>
@@ -229,7 +276,7 @@
         </div>
       </section>
 
-      <!-- Room -->
+      <!-- Room: the locker room before the match -->
       <section class="screen" id="scr-room" data-screen="room" hidden aria-labelledby="room-h">
         <header class="board">
           <button class="btn-back" id="leave-btn"><span data-icon="back"></span>Leave</button>
@@ -260,7 +307,7 @@
             <section class="panel bench" id="bench" aria-label="Bench"></section>
           </div>
           <div class="room-actions">
-            <button class="btn btn--ready" id="ready-btn" role="switch" aria-checked="false"><span class="lamp"></span><span id="ready-label">Ready?</span></button>
+            <button class="btn btn--ready" id="ready-btn" role="switch" aria-checked="false" data-sfx="none"><span class="lamp"></span><span id="ready-label">Ready?</span></button>
             <button class="btn btn--gold btn--kick" id="kickoff-btn"><span data-icon="ball"></span>Kick off</button>
             <p class="why" id="kickoff-why"></p>
           </div>
@@ -269,8 +316,7 @@
               <h2 class="panel-h" id="rules-h">Rules <span class="tag" id="rules-who"></span></h2>
               <div class="pitch-row">
                 <span class="pitch-l" id="pitch-l">Pitch</span>
-                <div class="pitches" id="rule-pitch" role="radiogroup" aria-labelledby="pitch-l"></div>
-                <span class="pitch-name" id="pitch-name"></span>
+                <div class="pitch-pick" id="rule-pitch"></div>
               </div>
               <div class="rule-row">
                 <div class="seg seg--small" id="rule-mode" role="radiogroup" aria-label="Netcode">
@@ -290,8 +336,8 @@
               </div>
               <p class="note" id="delay-note"></p>
             </section>
-            <section class="panel chat" aria-labelledby="chat-h">
-              <h2 class="panel-h" id="chat-h">Locker room</h2>
+            <section class="chalkboard chat" aria-labelledby="chat-h">
+              <h2 class="chalk-h" id="chat-h">Locker room</h2>
               <ol class="chat-log" id="chat-log"></ol>
               <form class="chat-form" id="chat-form" autocomplete="off">
                 <input id="chat-input" type="text" maxlength="200" placeholder="Say something to the room…" aria-label="Message to the room" spellcheck="false">
@@ -310,23 +356,22 @@
     </footer>
   </div>
 
-  <!-- Overlays -->
-  <div class="overlay ov-count" id="ov-count" hidden aria-live="assertive">
-    <div class="count-card">
-      <small id="count-k">Kick-off in</small>
-      <div class="count-num" id="count-num"></div>
-      <div class="count-match" id="count-match"></div>
+  <!-- Kick-off: the VS splash, the referee's countdown, the whistle -->
+  <div class="overlay ov-vs" id="ov-vs" hidden aria-live="assertive">
+    <div class="vs-bg"><img data-art="vs-burst" alt=""></div>
+    <div class="vs-cap vs-cap--home art-pair" id="vs-cap-home" aria-hidden="true"></div>
+    <div class="vs-cap vs-cap--away art-pair" id="vs-cap-away" aria-hidden="true"></div>
+    <div class="vs-ref art-pair" id="vs-ref" aria-hidden="true"></div>
+    <div class="vs-mid" aria-hidden="true">
+      <div class="vs-mark" data-px="VS" data-px-style="vsbig"></div>
+      <div class="vs-count" id="vs-count"></div>
     </div>
-  </div>
-
-  <div class="overlay ov-modal" id="ov-team" hidden role="dialog" aria-modal="true" aria-labelledby="team-h">
-    <div class="modal team-pick">
-      <h2 class="sr" id="team-h">Choose your team</h2>
-      <div class="team-pick-title" aria-hidden="true" data-px="CHOOSE YOUR TEAM" data-px-style="title"></div>
-      <p class="team-pick-sub" id="team-pick-sub"></p>
-      <div class="team-cards" id="team-cards" role="radiogroup" aria-labelledby="team-h"></div>
-      <div class="modal-btns"><button class="btn btn--ghost btn--small" id="team-cancel" type="button">Cancel</button></div>
+    <div class="vs-band">
+      <div class="vs-school vs-school--home" id="vs-school-home"></div>
+      <div class="vs-pitch-card" id="vs-pitch-card"></div>
+      <div class="vs-school vs-school--away" id="vs-school-away"></div>
     </div>
+    <p class="sr" id="vs-say"></p>
   </div>
 
   <div class="overlay ov-modal" id="ov-match" hidden role="dialog" aria-modal="true" aria-labelledby="match-h">
@@ -342,6 +387,26 @@
     </div>
   </div>
 
+  <div class="overlay ov-modal" id="ov-team" hidden role="dialog" aria-modal="true" aria-labelledby="team-h">
+    <div class="modal team-pick">
+      <h2 class="sr" id="team-h">Choose your team</h2>
+      <div class="team-pick-title" aria-hidden="true" data-px="CHOOSE YOUR TEAM" data-px-style="title"></div>
+      <p class="team-pick-sub" id="team-pick-sub"></p>
+      <div class="team-cards" id="team-cards" role="radiogroup" aria-labelledby="team-h"></div>
+      <div class="modal-btns"><button class="btn btn--ghost btn--small" id="team-cancel" type="button">Cancel</button></div>
+    </div>
+  </div>
+
+  <div class="overlay ov-modal" id="ov-pitch" hidden role="dialog" aria-modal="true" aria-labelledby="pitch-h">
+    <div class="modal pitch-pick-modal">
+      <h2 class="sr" id="pitch-h">Choose the pitch</h2>
+      <div class="team-pick-title" aria-hidden="true" data-px="CHOOSE THE PITCH" data-px-style="title"></div>
+      <p class="team-pick-sub">A new pitch asks both players to get ready again.</p>
+      <div class="pitch-cards" id="pitch-cards" role="radiogroup" aria-labelledby="pitch-h"></div>
+      <div class="modal-btns"><button class="btn btn--ghost btn--small" id="pitch-cancel" type="button">Cancel</button></div>
+    </div>
+  </div>
+
   <div class="overlay ov-modal" id="ov-confirm" hidden role="alertdialog" aria-modal="true" aria-labelledby="cf-h" aria-describedby="cf-t">
     <div class="modal">
       <h2 class="modal-h" id="cf-h"></h2>
@@ -353,6 +418,7 @@
     </div>
   </div>
 
+  <div id="crt-fx" aria-hidden="true"><i></i></div>
   <div id="wipe" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   <div id="toasts" aria-live="polite"></div>
 </body>

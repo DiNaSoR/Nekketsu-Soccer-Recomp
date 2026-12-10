@@ -8,7 +8,13 @@
 (function () {
   'use strict';
 
-  const P = window.NSR_PIXEL, K = window.NSR_KEYS, SND = window.NSR_SOUND;
+  const P = window.NSR_PIXEL, K = window.NSR_KEYS;
+  /* The painted art and the music and sounds (assets.js, audio.js); everything still works without them. */
+  const A = window.NSR_ASSETS || null;
+  const AU = window.NSR_AUDIO || {
+    unlock() {}, theme() {}, ambience() {}, sting: () => Promise.resolve(false), sfx() {}, away() {}, preload() {},
+    prefs: () => ({ music: 70, sounds: 80, mute: false }), setPrefs() {}, state: () => ({}),
+  };
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -27,6 +33,20 @@
     [{ v: '2', name: 'Gamepad' }, { v: '1', name: 'Keyboard' }, { v: '0', name: 'Nobody' }],
   ];
   const SCREENS = { 'first-run': 'scr-first', home: 'scr-home', settings: 'scr-settings', controls: 'scr-controls', browse: 'scr-browse', room: 'scr-room' };
+  /* Each screen's painted scene, theme and crowd: a game room at night, the title, the option screens, the floodlit
+   * stands, the locker room (the crowd heard through its walls). */
+  const SCENE = { 'first-run': 'room', home: 'title', settings: 'options', controls: 'options', browse: 'stadium', room: 'locker' };
+  const MUSIC = { home: 'title', settings: 'menu', controls: 'menu', browse: 'lobby', room: 'lobby' };
+  const CROWD = { browse: { gain: 1 }, room: { gain: 0.85, muffled: true } };
+  const ART_FIRST = ['crt-room', 'console', 'cartridge'];
+  const ART_TITLE = ['keyart', 'logo'];
+  const ART_LATER = ['controller', 'stadium-night', 'locker-room', 'vs-burst', 'referee', 'trophy',
+    'captain-0', 'captain-1', 'captain-2', 'captain-3', 'captain-4', 'crest-0', 'crest-1', 'crest-2', 'crest-3', 'crest-4',
+    'pitch-0', 'pitch-1', 'pitch-2', 'pitch-3', 'pitch-4', 'pitch-5'];
+  const SFX = ['ui-move', 'ui-select', 'ui-back', 'ui-toggle', 'ui-error'];
+  const SFX_LATER = ['chat-pop', 'copy', 'join', 'leave', 'ready', 'unready', 'count', 'go', 'whistle', 'whistle-fulltime',
+    'crowd-roar', 'vs-slam', 'cartridge', 'power-on'];
+  const ATTRACT_MS = 45000;
   const TEAM = { home: ['#e03131', '#a51d1d'], away: ['#1c7ed6', '#0f4f8f'] };
   const MATCH = window.NSR_MATCH || { TEAMS: [], GROUNDS: [] };
   const TEAM_COUNT = MATCH.TEAMS.length || 5, GROUND_COUNT = MATCH.GROUNDS.length || 6;
@@ -38,7 +58,8 @@
     rooms: [], room: null, roomKey: null, hostInfo: null, joinVia: null, chatSig: '',
     ctrlPlayer: 0, capture: null, swallowKeyUp: null, match: null, matchTimer: 0, endedAt: -1e9, refreshQueued: false, refreshedAt: -1e9,
     mySeat: undefined, enteredByMe: false, teamChangeAt: -1e9, result: null, awaitResult: false, awaitUntil: 0, kickAtMs: -1, playMarkAt: -1, matchReason: null,
-    running: false, busy: new Set(), roomNameTouched: false, whistleAt: 0, padHeldKey: '',
+    running: false, busy: new Set(), roomNameTouched: false, whistleAt: -1e9, padHeldKey: '',
+    attract: false, idleAt: 0, inserting: false, vs: null, kbHeld: new Set(), padHeld: new Set(), liveKey: '',
   };
 
   /* ---------- small helpers ---------- */
@@ -120,7 +141,22 @@
     count: { bold: true, bands: [['#ffffff', 2], ['#ffe066', 2], ['#ffa94d', 3]], outline: P.INK, shadow: '#c92a2a', shadowOffset: [1, 1] },
     countBig: { big: true, class: 'big', bands: [['#ffffff', 3], ['#ffe066', 4], ['#ffa94d', 4]], outline: P.INK, shadow: '#c92a2a', shadowOffset: [1, 1] },
     title: { bold: true, bands: [['#ffffff', 2], ['#ffe066', 3], ['#ffa94d', 2]], outline: P.INK, shadow: '#000', shadowOffset: [1, 1] },
+    vsbig: { bold: true, bands: [['#ffffff', 2], ['#ffe066', 3], ['#ffa94d', 2]], outline: P.INK, shadow: '#7a0f0f', shadowOffset: [1, 1] },
+    push: { bold: true, bands: [['#ffffff', 2], ['#ffe066', 3], ['#ffc23d', 2]], outline: P.INK, shadow: '#000', shadowOffset: [1, 1] },
+    tv: { bold: true, bands: [['#ffffff', 3], ['#d0ebff', 2], ['#a5d8ff', 2]], outline: '#0b1a5e', shadow: '#000', shadowOffset: [1, 1] },
   };
+
+  /* A painted picture with its drawn stand-in: the stand-in shows until the picture has loaded, and for good without it. */
+  function artPair(cls, name, fallback) {
+    const box = h('span', { class: 'art-pair' + (cls ? ' ' + cls : '') });
+    const im = A ? A.make(name) : null;
+    if (im) box.append(im);
+    if (fallback) box.append(fallback);
+    return box;
+  }
+
+  const pitchThumb = (i, cls) => artPair('pitch-thumb' + (cls ? ' ' + cls : ''), 'pitch-' + i, P.ground(i));
+  const crestArt = (t, cls) => artPair(cls || 'crest-slot', 'crest-' + t, P.crest(t));
 
   function pixelize(root) {
     for (const el of $$('[data-px]', root)) {
@@ -153,6 +189,7 @@
   function toast(message, kind, opts) {
     const o = opts || {};
     const box = $('#toasts');
+    if (kind !== 'info') AU.sfx('ui-error', { gap: 300 });
     const t = h('div', { class: 'toast toast--' + (kind || 'error'), role: kind === 'info' ? 'status' : 'alert' },
       h('span', { class: 'toast-card', 'aria-hidden': 'true' }),
       h('span', { class: 'toast-text', text: message }));
@@ -254,7 +291,11 @@
     if (name === 'browse' && from !== 'browse') quietly(call('lobby_browse', { on: true }));
     S.screen = name;
     S.untouched = true;
+    S.idleAt = performance.now();
     if (name === 'browse' && from !== 'browse') S.rooms = [];
+    S.attract = name === 'home' && !!o.attract;
+    if (name === 'home' && S.attract) S.lastFocus.home = null;
+    music(name);
     wipe(() => {
       if (S.screen !== name) return;
       for (const n in SCREENS) {
@@ -264,10 +305,40 @@
         el.classList.toggle('enter', on && !!from && !still.matches);
       }
       document.body.dataset.screen = name;
+      setScene(name);
+      $('#scr-home').classList.toggle('attract', S.attract);
       render(name);
       focusScreen(name, o.focus);
       renderHints();
     }, !!from && !o.instant);
+  }
+
+  /* The painting behind a screen (its pictures load now if they were not yet). */
+  function setScene(name) {
+    const scene = SCENE[name] || 'title';
+    document.body.dataset.scene = scene;
+    for (const el of $$('#scenes .scene')) el.classList.toggle('on', el.dataset.scene === scene);
+    if (A) {
+      A.bind($('#scenes .scene[data-scene="' + scene + '"]'));
+      A.bind(screenEl(name));
+    }
+    if (name === 'first-run') placeTv();
+    stadiumNeeded();
+  }
+
+  /* The pixel stadium only stands in for a missing title or stands painting; otherwise it rests. */
+  function stadiumNeeded() {
+    const st = window.NSR_STADIUM;
+    if (!st || !st.pause) return;
+    const scene = document.body.dataset.scene;
+    const painted = (scene === 'title' && A && A.has('keyart')) || (scene === 'stadium' && A && A.has('stadium-night'));
+    st.pause(painted || (scene !== 'title' && scene !== 'stadium'));
+  }
+
+  /* Each screen's theme, crossfading; online, the crowd under it. Silent while the game runs. */
+  function music(name) {
+    AU.theme(MUSIC[name] || null, 1.2);
+    AU.ambience(CROWD[name] ? 'crowd-loop' : null, CROWD[name]);
   }
 
   function render(name) {
@@ -284,6 +355,7 @@
     if (!scr) return null;
     switch (name) {
       case 'home': {
+        if (S.attract) return $('#push-start');
         const c = $('#mi-continue');
         return !c.hidden && !c.disabled ? c : $('#mi-kickoff').disabled ? $('#mi-online') : $('#mi-kickoff');
       }
@@ -318,7 +390,7 @@
     const o = topOverlay();
     if (o) {
       if (o.opts.cancel) {
-        SND.back();
+        AU.sfx('ui-back');
         o.opts.cancel();
       }
       return;
@@ -328,7 +400,7 @@
       return;
     }
     if (S.screen === 'settings' || S.screen === 'controls' || S.screen === 'browse') {
-      SND.back();
+      AU.sfx('ui-back');
       go('home');
     } else if (S.screen === 'room') leaveRoom();
   }
@@ -337,16 +409,12 @@
 
   function onStatus(st) {
     if (!st) return;
-    const prev = S.status;
     S.status = st;
     renderHome();
     renderFooter();
     if (!S.booted) return;
     if (st.rom === 'missing' && S.screen !== 'first-run' && !S.room) go('first-run');
-    else if (st.rom === 'ready' && S.screen === 'first-run') {
-      const wait = prev && prev.rom === 'missing' ? 1100 : 0;
-      setTimeout(() => { if (S.screen === 'first-run') go('home'); }, wait);
-    }
+    else if (st.rom === 'ready' && S.screen === 'first-run') insertCartridge();
   }
 
   function renderFooter() {
@@ -404,17 +472,51 @@
     bar.setAttribute('aria-valuenow', String(done));
   }
 
+  /* The title waits behind PUSH START: when the launcher opens, and again after a while with nobody at the controls.
+   * That first press is also what lets a browser start the music. */
+  function pressStart() {
+    if (!S.attract || S.screen !== 'home') return;
+    S.attract = false;
+    S.idleAt = performance.now();
+    AU.unlock();
+    AU.sfx('go');
+    $('#scr-home').classList.remove('attract');
+    focusScreen('home', defaultFocus('home'));
+    renderHints();
+  }
+
+  function attractAgain() {
+    if (S.screen !== 'home' || S.attract || topOverlay() || S.running) return;
+    S.attract = true;
+    S.lastFocus.home = null;
+    $('#scr-home').classList.add('attract');
+    focusScreen('home', $('#push-start'));
+    renderHints();
+  }
+
+  /* An old TV switching on: a dot, a line, the picture. */
+  function crtOn() {
+    if (still.matches) return;
+    const fx = $('#crt-fx');
+    fx.classList.remove('on');
+    void fx.offsetWidth;
+    fx.classList.add('on');
+    later('crt', 1000, () => fx.classList.remove('on'));
+  }
+
   async function play(resume) {
     if (S.running) return;
-    SND.select();
     S.running = true;
     openOverlay($('#ov-running'), {});
     clearTimeout(timers.flush);
+    later('away', 900, () => { if (S.running) AU.away(true); });
     await serial(flush);
     try {
       await invoke('play', { resume });
     } catch (e) {
       S.running = false;
+      clearTimeout(timers.away);
+      AU.away(false);
       closeOverlay($('#ov-running'));
       toast(errText(e));
     }
@@ -423,6 +525,8 @@
   function onEngineExited(p) {
     const e = p || {};
     refreshSettings();
+    clearTimeout(timers.away);
+    AU.away(false);
     if (!e.online) {
       S.running = false;
       closeOverlay($('#ov-running'));
@@ -439,8 +543,94 @@
     }
   }
 
-  /* ---------- first run ---------- */
+  /* ---------- first run: the TV in the game room ---------- */
 
+  /* The room painting covers the window, centred, like its <img>: picture pixels to window pixels. */
+  function roomMap() {
+    if (!A || !A.has('crt-room')) return null;
+    const sz = A.size('crt-room');
+    if (!sz || !sz.w || !sz.h) return null;
+    const W = window.innerWidth, H = window.innerHeight;
+    const s = Math.max(W / sz.w, H / sz.h);
+    const box = $('#screens').getBoundingClientRect();
+    return { s, k: sz.w / 1920, ox: (W - sz.w * s) / 2 - box.left, oy: (H - sz.h * s) / 2 - box.top };
+  }
+
+  /* The painted TV's screen (from the art's manifest) becomes the drop zone. */
+  function placeTv() {
+    const m = roomMap(), tv = $('#tv');
+    if (!m) return;
+    const r = A.screen();
+    tv.style.setProperty('--tv-x', Math.round(m.ox + r.x * m.s) + 'px');
+    tv.style.setProperty('--tv-y', Math.round(m.oy + r.y * m.s) + 'px');
+    tv.style.setProperty('--tv-w', Math.round(r.w * m.s) + 'px');
+    tv.style.setProperty('--tv-h', Math.round(r.h * m.s) + 'px');
+    if (r.radius) tv.style.setProperty('--tv-r', Math.round(r.radius * m.s) + 'px');
+    placeCart(m);
+  }
+
+  /* The cartridge waits on the tatami beside the painted console, and goes into its slot (both measured on the
+   * painting, in its 1920-wide pixels: the bottom centre of the cartridge, and the middle of the slot's opening). */
+  const CART_REST = { x: 905, y: 885, w: 190 }, CART_SLOT = { x: 1188, y: 764, w: 186 };
+
+  function placeCart(map) {
+    const m = map || roomMap();
+    const cart = $('.prop-cart');
+    if (!m || !cart) return;
+    const cs = A.size('cartridge') || { w: 800, h: 900 };
+    const u = m.s * m.k, w = CART_REST.w * u, h = (w * cs.h) / cs.w;
+    const scale = CART_SLOT.w / CART_REST.w;
+    cart.style.setProperty('--cart-x', (m.ox + CART_REST.x * u - w / 2).toFixed(1) + 'px');
+    cart.style.setProperty('--cart-y', (m.oy + CART_REST.y * u - h).toFixed(1) + 'px');
+    cart.style.setProperty('--cart-w', w.toFixed(1) + 'px');
+    cart.style.setProperty('--in-dx', ((CART_SLOT.x - CART_REST.x) * u).toFixed(1) + 'px');
+    cart.style.setProperty('--in-dy', ((CART_SLOT.y - CART_REST.y) * u).toFixed(1) + 'px');
+    cart.style.setProperty('--in-s', scale.toFixed(3));
+    cart.style.setProperty('--in-dd', (0.58 * h * scale).toFixed(1) + 'px');
+  }
+
+  /* Into the TV: the room grows around its screen until the screen is the whole window. */
+  function zoomIntoTv() {
+    const r = $('#dropzone').getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const W = window.innerWidth, H = window.innerHeight;
+    const s = Math.min(8, Math.max(W / r.width, H / r.height) * 1.04);
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const body = document.body;
+    $('#scr-first').classList.remove('enter');
+    body.style.setProperty('--zx', ((W / 2 - s * cx) / (1 - s)).toFixed(1) + 'px');
+    body.style.setProperty('--zy', ((H / 2 - s * cy) / (1 - s)).toFixed(1) + 'px');
+    body.style.setProperty('--zs', s.toFixed(3));
+    body.classList.add('tv-zoom');
+  }
+
+  /* The player's copy is in: the cartridge goes into the console, the TV switches on, and the title comes up on it. */
+  function insertCartridge() {
+    if (S.inserting || S.screen !== 'first-run') return;
+    S.inserting = true;
+    const calm = still.matches;
+    const tv = $('#tv'), props = $('.props');
+    AU.unlock();
+    placeCart();
+    props.classList.add('insert');
+    later('ins0', calm ? 0 : 380, () => AU.sfx('cartridge'));
+    later('ins1', calm ? 450 : 1150, () => {
+      AU.sfx('power-on');
+      tv.classList.add('power');
+    });
+    if (!calm) later('ins2', 1900, zoomIntoTv);
+    later('ins3', calm ? 1200 : 2750, () => {
+      S.inserting = false;
+      if (S.screen !== 'first-run') return;
+      go('home', { instant: true, attract: true });
+      crtOn();
+      requestAnimationFrame(() => {
+        document.body.classList.remove('tv-zoom');
+        tv.classList.remove('power');
+        props.classList.remove('insert');
+      });
+    });
+  }
   async function chooseRom() {
     const btn = $('#choose-rom');
     if (btn.classList.contains('busy')) return;
@@ -460,19 +650,20 @@
       if (r.message) toast(r.message, r.ok ? 'info' : 'error');
       return;
     }
-    const msg = $('#rom-msg'), zone = $('#dropzone');
+    const msg = $('#rom-msg'), tv = $('#tv');
     if (r.ok) {
       msg.dataset.kind = 'ok';
       msg.textContent = r.message || 'Your copy of the game is ready.';
-      zone.classList.add('accepted');
-      whistle('kickoff');
+      tv.classList.add('accepted');
+      insertCartridge();
       quietly(invoke('status')).then((st) => st && onStatus(st));
     } else if (r.message) {
       msg.dataset.kind = 'bad';
       msg.textContent = r.message;
-      zone.classList.remove('shake');
-      void zone.offsetWidth;
-      zone.classList.add('shake');
+      tv.classList.remove('shake');
+      void tv.offsetWidth;
+      tv.classList.add('shake');
+      AU.sfx('ui-error');
     }
   }
 
@@ -514,7 +705,6 @@
   }
 
   function showSettings() {
-    SND.setVolume(S.settings.volume);
     renderSettings();
     renderControls();
     renderName();
@@ -636,11 +826,25 @@
     const vol = $('#volume');
     if (document.activeElement !== vol || !vol.dataset.dragging) vol.value = String(st.volume);
     paintVolume(Number(vol.value));
+    renderAudioPrefs();
   }
 
   function paintVolume(v) {
     $('#volume').style.setProperty('--fill', v + '%');
     $('#volume-out').textContent = v + '%';
+  }
+
+  /* The launcher's own Music and Sounds levels and Mute: kept on this computer (localStorage), not in the game's files. */
+  function renderAudioPrefs() {
+    const p = AU.prefs();
+    $('#sw-mute').setAttribute('aria-checked', String(!!p.mute));
+    $('.sound-panel').classList.toggle('is-muted', !!p.mute);
+    for (const [id, out, key] of [['#music-vol', '#music-out', 'music'], ['#sfx-vol', '#sfx-out', 'sounds']]) {
+      const el = $(id);
+      if (!el.dataset.dragging) el.value = String(p[key]);
+      el.style.setProperty('--fill', el.value + '%');
+      $(out).textContent = el.value + '%';
+    }
   }
 
   async function restoreDefaults() {
@@ -779,7 +983,6 @@
       if (same) return;
     }
     S.capture = { device, action, player: S.ctrlPlayer, btn, waitRelease: device === 'gamepad' };
-    SND.select();
     if (device === 'keyboard') hint('Press a key for ' + ACTION_NAME[action] + ' (player ' + (S.ctrlPlayer + 1) + '). Esc cancels.', 'ask');
     else hint('Press a button or push a stick for ' + ACTION_NAME[action] + ' (player ' + (S.ctrlPlayer + 1) + '). Esc cancels.', 'ask');
     renderControls();
@@ -823,7 +1026,7 @@
         }
       const what = c.device === 'keyboard' ? K.keyTitle(value) : K.padLabel(value);
       hint(ACTION_NAME[c.action] + ': ' + what + '.' + (moved.length ? ' Swapped: ' + moved.join('; ') + '.' : ''), 'ok');
-      SND.select();
+      AU.sfx('ui-toggle');
     } catch (e) {
       toast(errText(e));
       defaultHint();
@@ -923,6 +1126,18 @@
   function showPadFor(row) {
     const st = S.settings;
     $$('#pad-art .part').forEach((p) => p.classList.remove('hl'));
+    const act = row && st ? row.dataset.action : null;
+    $$('#pad8-hots .hot').forEach((x) => x.classList.toggle('hl', x.dataset.act === act));
+    const tag = $('#hot-tag');
+    if (tag) {
+      const hot = act && $('#pad8-hots .hot[data-act="' + act + '"]');
+      tag.hidden = !hot;
+      if (hot) {
+        tag.textContent = ACTION_NAME[act];
+        tag.style.setProperty('--x', hot.style.getPropertyValue('--x'));
+        tag.style.setProperty('--y', hot.style.getPropertyValue('--y'));
+      }
+    }
     const cap = $('#pad-caption');
     if (!row || !st) {
       cap.textContent = '\u00a0';
@@ -942,6 +1157,8 @@
   function livePad(pads) {
     const held = new Set();
     for (const p of pads) for (const n of K.padHeld(p)) held.add(partOf(n));
+    S.padHeld = new Set(pads.flatMap((p) => K.padHeld(p)).map(bindKey));
+    liveActions();
     const key = Array.from(held).sort().join() + '|' + pads.map((p) => p.id).join();
     if (key === S.padHeldKey) return;
     S.padHeldKey = key;
@@ -953,6 +1170,47 @@
       status.textContent = (pads.length > 1 ? pads.length + ' gamepads: ' : '') + name + (pads[0].mapping === 'standard' ? '' : ' (unusual layout)');
       status.title = pads.map((p) => p.id).join('\n');
     }
+  }
+
+  /* The game's own pad, painted: a light on each of its eight buttons where the art's manifest says they are. Gold for
+   * the row in focus; green while the key or button bound to it is held, so players can try their setup. */
+  const HOT_SIZE = { up: 6.5, down: 6.5, left: 6.5, right: 6.5, a: 10, b: 10, select: 7, start: 7 };
+  const bindKey = (v) => String(v || '').toLowerCase().replace(/^((left|right)trigger)\+$/, '$1');
+
+  function buildPad8() {
+    $('#pad8-hots').replaceChildren(...ACTIONS.map((a) => h('i', { class: 'hot', 'data-act': a })),
+      h('span', { class: 'hot-tag', id: 'hot-tag', hidden: true }));
+    placePad8();
+  }
+
+  function placePad8() {
+    if (!A) return;
+    const sz = A.size('controller'), btn = A.buttons();
+    if (!sz || !sz.w) return;
+    for (const el of $$('#pad8-hots .hot')) {
+      const p = btn[el.dataset.act];
+      if (!p) continue;
+      el.style.setProperty('--x', ((p.x / sz.w) * 100).toFixed(2) + '%');
+      el.style.setProperty('--y', ((p.y / sz.h) * 100).toFixed(2) + '%');
+      el.style.setProperty('--d', (p.r ? ((p.r * 2.3) / sz.w) * 100 : HOT_SIZE[el.dataset.act]).toFixed(2) + '%');
+    }
+    const row = document.activeElement && document.activeElement.closest && document.activeElement.closest('.bind-row');
+    if (S.screen === 'controls') showPadFor(row);
+  }
+
+  function liveActions() {
+    const st = S.settings;
+    if (!st || S.screen !== 'controls') return;
+    const pc = st.controls[S.ctrlPlayer], on = sourceOf(S.ctrlPlayer);
+    const held = new Set();
+    for (const a of ACTIONS) {
+      if (on.kb && !K.isNone(pc.keyboard[a]) && S.kbHeld.has(bindKey(pc.keyboard[a]))) held.add(a);
+      if (on.pad && !K.isNone(pc.gamepad[a]) && S.padHeld.has(bindKey(pc.gamepad[a]))) held.add(a);
+    }
+    const key = Array.from(held).join();
+    if (key === S.liveKey) return;
+    S.liveKey = key;
+    $$('#pad8-hots .hot').forEach((x) => x.classList.toggle('live', held.has(x.dataset.act)));
   }
 
   /* ---------- online: rooms on the network ---------- */
@@ -976,8 +1234,8 @@
   function buildFavourites() {
     $('#fav-teams').replaceChildren(...MATCH.TEAMS.map((t, i) => h('button', {
       class: 'fav-team', type: 'button', role: 'radio', 'aria-checked': 'false', 'data-team': String(i), title: t.name + ' · ' + t.jp,
-      'aria-label': t.name + ', ' + t.jp, onclick: () => { SND.select(); save((st) => { st.netplay.team = i; }, 'team'); },
-    }, P.crest(i))));
+      'aria-label': t.name + ', ' + t.jp, onclick: () => save((st) => { st.netplay.team = i; }, 'team'),
+    }, crestArt(i, 'fav-crest'))));
   }
 
   function commitName() {
@@ -1090,7 +1348,6 @@
     try {
       S.hostInfo = await call('lobby_host', { roomName: name });
       S.joinVia = null;
-      SND.select();
       if (S.room && S.screen !== 'room') go('room');
     } catch (_) {
       S.enteredByMe = false;
@@ -1116,7 +1373,6 @@
       await call('lobby_join', { target: t });
       S.hostInfo = null;
       S.joinVia = via || t;
-      SND.select();
       if (S.room && S.screen !== 'room') go('room');
     } catch (_) {
       S.enteredByMe = false;
@@ -1133,27 +1389,58 @@
     if (!S.booted) return;
     if (!snap) {
       forgetRoom();
-      hideCountdown();
+      vsClose(true);
       if (S.screen === 'room') go('browse');
       return;
     }
     trackResult(prev, snap);
     if (S.screen !== 'room') go('room');
     else renderRoom();
+    roomSounds(prev, snap);
     phaseChange(prev, snap);
     seatMoves(snap);
     readyCleared(prev, snap);
     const picker = $('#ov-team');
     if (!picker.hidden && (snap.phase !== 'lobby' || S.mySeat !== picker.dataset.seat)) closeOverlay(picker);
+    const pitches = $('#ov-pitch');
+    if (!pitches.hidden && (snap.phase !== 'lobby' || snap.you !== snap.hostId)) closeOverlay(pitches);
+  }
+
+  /* The room's comings and goings, heard: someone joins or leaves, a player gets ready (or not), a line on the board. */
+  function roomSounds(prev, snap) {
+    if (!prev || prev.roomCode !== snap.roomCode) {
+      AU.sfx('join');
+      return;
+    }
+    const was = new Map(prev.members.map((m) => [m.id, m]));
+    const now = new Set(snap.members.map((m) => m.id));
+    if (snap.members.some((m) => !was.has(m.id))) {
+      AU.sfx('join');
+      return;
+    }
+    if (prev.members.some((m) => !now.has(m.id))) {
+      AU.sfx('leave');
+      return;
+    }
+    if (prev.phase === 'lobby' && snap.phase === 'lobby')
+      for (const m of snap.members) {
+        const w = was.get(m.id);
+        if (w && m.seat !== 'bench' && w.seat === m.seat && w.ready !== m.ready) {
+          AU.sfx(m.ready ? 'ready' : 'unready');
+          return;
+        }
+      }
+    const pc = (prev.chat || []).length, nc = (snap.chat || []).length;
+    if (nc > pc) AU.sfx('chat-pop', { gain: snap.chat[nc - 1].system ? 0.55 : 1 });
   }
 
   function onClosed(p) {
     const reason = (p && p.reason) || 'The room closed.';
     S.room = null;
     forgetRoom();
-    hideCountdown();
+    vsClose(true);
     if (S.match && S.match.phase !== 'ended') closeMatch();
-    if (!$('#ov-team').hidden) closeOverlay($('#ov-team'));
+    for (const id of ['#ov-team', '#ov-pitch']) if (!$(id).hidden) closeOverlay($(id));
     toast(reason, 'bad');
     if (S.screen === 'room') go('browse');
   }
@@ -1279,19 +1566,24 @@
     if (v.me && v.me.seat === seat && v.phase === 'lobby')
       return h('button', { class: 'team-row is-mine', type: 'button', 'data-key': 'team-' + seat, title: 'Choose your team',
         'aria-label': 'Your team: ' + t.name + kit + ', ' + t.jp + '. Press to choose another.', onclick: () => openTeamPicker(seat) },
-        P.crest(team), names, h('span', { class: 'team-change', 'aria-hidden': 'true' }, h('span', { class: 'team-change-t', text: 'Change' }), P.icon('arrow')));
-    return h('div', { class: 'team-row', title: t.name + kit + ' · ' + t.jp }, P.crest(team), names);
+        crestArt(team), names, h('span', { class: 'team-change', 'aria-hidden': 'true' }, h('span', { class: 'team-change-t', text: 'Change' }), P.icon('arrow')));
+    return h('div', { class: 'team-row', title: t.name + kit + ' · ' + t.jp }, crestArt(team), names);
   }
 
+  /* A seat: its school's captain stepping out of the panel (when painted), the school, and who sits there. */
   function seatPanel(seat, m, v) {
     const n = seat === 'home' ? 1 : 2;
     const label = seat === 'home' ? 'Home' : 'Away';
     const mt = matchOf(v.r.rules);
+    const team = seat === 'home' ? mt.home : mt.away;
+    const cap = A ? A.make('captain-' + team) : null;
     return [
       h('span', { class: 'seat-tab', 'aria-hidden': 'true' }, label + ' · Player ' + n),
-      teamRow(seat, seat === 'home' ? mt.home : mt.away, v, mt.home === mt.away),
-      m ? memberCard(m, v) : h('div', { class: 'seat-empty' }, h('span', { text: 'Open seat' }),
-        h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'take-' + seat, disabled: v.phase !== 'lobby', onclick: () => seatTo(seat) }, 'Take ' + label)),
+      cap ? h('div', { class: 'captain', 'aria-hidden': 'true' }, cap, crestArt(team, 'patch')) : null,
+      h('div', { class: 'seat-body' },
+        teamRow(seat, team, v, mt.home === mt.away),
+        m ? memberCard(m, v) : h('div', { class: 'seat-empty' }, h('span', { text: 'Open seat' }),
+          h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'take-' + seat, disabled: v.phase !== 'lobby', onclick: () => seatTo(seat) }, 'Take ' + label))),
     ];
   }
 
@@ -1306,7 +1598,7 @@
     const cards = MATCH.TEAMS.map((t, i) => h('button', {
       class: 'team-card', type: 'button', role: 'radio', 'aria-checked': String(i === cur), 'data-team': String(i),
       'aria-label': t.name + ', ' + t.jp + (i === fav ? ', your favourite' : ''), onclick: () => chooseTeam(seat, i),
-    }, P.crest(i), h('b', { class: 'team-jp', lang: 'ja', text: t.jp }), h('span', { class: 'team-en', text: t.name }),
+    }, crestArt(i, 'card-crest'), h('b', { class: 'team-jp', lang: 'ja', text: t.jp }), h('span', { class: 'team-en', text: t.name }),
     i === fav ? h('span', { class: 'tag tag--fav', text: 'Favourite' }) : null));
     $('#team-cards').replaceChildren(...cards);
     openOverlay(ov, { cancel: () => closeOverlay(ov) });
@@ -1320,8 +1612,29 @@
     const mt = matchOf(r.rules);
     if ((seat === 'home' ? mt.home : mt.away) === i) return;
     S.teamChangeAt = performance.now();
-    SND.select();
     quietly(call('lobby_team', { team: i }));
+  }
+
+  /* The host's choice of ground: six cards, one for each pitch (a change asks both players to get ready again). */
+  function openPitchPicker() {
+    const r = S.room;
+    if (!r || r.you !== r.hostId || r.phase !== 'lobby') return;
+    const cur = matchOf(r.rules).ground;
+    const ov = $('#ov-pitch');
+    const cards = Array.from({ length: GROUND_COUNT }, (_, i) => h('button', {
+      class: 'pitch-card', type: 'button', role: 'radio', 'aria-checked': String(i === cur), 'data-ground': String(i),
+      'aria-label': groundName(i) + (groundJp(i) ? ', ' + groundJp(i) : ''), onclick: () => choosePitch(i),
+    }, pitchThumb(i), h('span', { class: 'pitch-card-name' }, ...groundLabel(i))));
+    $('#pitch-cards').replaceChildren(...cards);
+    openOverlay(ov, { cancel: () => closeOverlay(ov) });
+    if (cards[cur]) cards[cur].focus();
+  }
+
+  function choosePitch(i) {
+    closeOverlay($('#ov-pitch'));
+    if (!S.room || matchOf(S.room.rules).ground === i) return;
+    S.teamChangeAt = performance.now();
+    sendRules({ ground: i });
   }
 
   function benchPanel(v) {
@@ -1362,17 +1675,19 @@
     const live = $('#room-live');
     if (r.phase === 'playing') {
       live.className = 'room-live';
+      delete live.dataset.result;
       live.textContent = 'Match in progress: ' + teamInfo(mt.home).name + (v.home ? ' (' + v.home.name + ')' : '') + ' vs ' + teamInfo(mt.away).name + (v.away ? ' (' + v.away.name + ')' : '') + ' on ' + groundName(mt.ground);
-    } else if (r.phase === 'lobby' && S.result) {
+    } else if (r.phase === 'lobby' && S.result && live.dataset.result !== S.result) {
       live.className = 'room-live room-live--result';
-      live.replaceChildren(h('span', { class: 'result-k', text: 'Last match' }), P.icon('whistle'), h('span', { class: 'result-t', text: S.result }));
+      live.dataset.result = S.result;
+      live.replaceChildren(artPair('result-cup', 'trophy', P.icon('cup')), h('span', { class: 'result-k', text: 'Last match' }), h('span', { class: 'result-t', text: S.result }));
     }
     live.hidden = !(r.phase === 'playing' || (r.phase === 'lobby' && S.result));
 
     const vsp = $('#vs-pitch');
     if (vsp.dataset.ground !== String(mt.ground)) {
       vsp.dataset.ground = String(mt.ground);
-      vsp.replaceChildren(P.ground(mt.ground));
+      vsp.replaceChildren(pitchThumb(mt.ground));
     }
     $('#vs-pitch-name').replaceChildren(...groundLabel(mt.ground));
     $('#vs-col').title = 'Pitch: ' + groundName(mt.ground) + (groundJp(mt.ground) ? ' (' + groundJp(mt.ground) + ')' : '');
@@ -1428,11 +1743,7 @@
   function renderRules(rules, isHost, phase) {
     const can = isHost && phase === 'lobby';
     const mt = matchOf(rules);
-    for (const b of $$('#rule-pitch .pitch')) {
-      b.setAttribute('aria-checked', String(Number(b.dataset.ground) === mt.ground));
-      b.disabled = !can;
-    }
-    $('#pitch-name').replaceChildren(...groundLabel(mt.ground));
+    renderPitchPick(mt.ground, can);
     for (const b of $$('#rule-mode button')) {
       b.setAttribute('aria-checked', String(b.dataset.mode === rules.mode));
       b.disabled = !can;
@@ -1467,17 +1778,23 @@
     quietly(call('lobby_rules', { rules }));
   }
 
-  /* The host's choice of ground: six swatches in the rules (a change asks both players to get ready again). */
-  function buildPitches() {
-    $('#rule-pitch').replaceChildren(...MATCH.GROUNDS.map((g, i) => h('button', {
-      class: 'pitch', type: 'button', role: 'radio', 'aria-checked': 'false', 'data-ground': String(i), title: groundName(i) + ' · ' + groundJp(i),
-      'aria-label': groundName(i), onclick: () => {
-        if (!S.room || matchOf(S.room.rules).ground === i) return;
-        S.teamChangeAt = performance.now();
-        SND.select();
-        sendRules({ ground: i });
-      },
-    }, P.ground(i))));
+  /* The chosen ground as a card in the rules; the host opens the six pitches from it. */
+  function renderPitchPick(ground, can) {
+    const box = $('#rule-pitch');
+    const sig = ground + '|' + can;
+    if (box.dataset.sig === sig) return;
+    box.dataset.sig = sig;
+    const focused = box.contains(document.activeElement);
+    const btn = h('button', {
+      class: 'pitch-btn', type: 'button', 'data-key': 'pitch', disabled: !can, title: groundName(ground) + (groundJp(ground) ? ' · ' + groundJp(ground) : ''),
+      'aria-label': 'Pitch: ' + groundName(ground) + (can ? '. Press to choose another.' : ''), onclick: openPitchPicker,
+    }, pitchThumb(ground), h('span', { class: 'pitch-name' }, ...groundLabel(ground)),
+    can ? h('span', { class: 'team-change', 'aria-hidden': 'true' }, h('span', { class: 'team-change-t', text: 'Change' }), P.icon('arrow')) : null);
+    box.replaceChildren(btn);
+    if (focused) {
+      if (can) btn.focus();
+      else focusScreen('room', defaultFocus('room'));
+    }
   }
 
   function fmtAt(ms) {
@@ -1515,7 +1832,6 @@
   }
 
   function seatTo(seat) {
-    SND.select();
     quietly(call('lobby_seat', { seat }));
   }
 
@@ -1537,12 +1853,13 @@
     if (!ok) return;
     try {
       await call('lobby_leave');
+      AU.sfx('leave');
     } catch (_) {
       /* shown */
     }
     S.room = null;
     forgetRoom();
-    hideCountdown();
+    vsClose(true);
     go('browse');
   }
 
@@ -1569,97 +1886,152 @@
     $('#copy-text').textContent = ok ? 'Copied!' : 'Copy failed';
     later('copy', 1600, () => { $('#copy-text').textContent = 'Copy'; });
     if (ok) {
-      SND.select();
+      AU.sfx('copy');
       toast('Room code ' + code + ' copied. Send it to your friend!', 'info');
     }
   }
 
-  /* ---------- kick-off: countdown, whistle, match ---------- */
+  /* ---------- kick-off: the VS splash, the referee's count, the whistle; full time ---------- */
 
-  function whistle(kind) {
+  function whistle(name) {
     const now = performance.now();
-    if (kind !== 'peep' && now - S.whistleAt < 1500) return;
-    if (kind !== 'peep') S.whistleAt = now;
-    SND[kind]();
+    if (now - S.whistleAt < 1500) return false;
+    S.whistleAt = now;
+    AU.sfx(name);
+    return true;
+  }
+
+  function fullTimeSounds() {
+    if (whistle('whistle-fulltime')) AU.sting('fulltime');
   }
 
   function phaseChange(prev, snap) {
     const was = prev ? prev.phase : 'lobby';
     if (snap.phase === 'countdown') {
-      if (was !== 'countdown' || prev.countdown !== snap.countdown) showCountdown(snap.countdown);
+      if (was !== 'countdown' || prev.countdown !== snap.countdown) vsCount(snap.countdown);
     } else if (was === 'countdown') {
-      if (snap.phase === 'playing' && !S.match) kickoffFlash();
-      else hideCountdown();
+      if (snap.phase === 'playing') vsKick();
+      else vsClose(true);
     }
     if (was === 'playing' && snap.phase === 'lobby') {
       if (S.match && S.match.phase !== 'ended') onMatch({ phase: 'ended', slot: S.match.slot, reason: null });
-      else if (!S.match && performance.now() - S.endedAt > 60000) whistle('fullTime');
+      else if (!S.match && performance.now() - S.endedAt > 60000) fullTimeSounds();
     }
   }
 
-  /* Who plays whom, where: under the countdown. */
-  function fixtureLine() {
-    const box = $('#count-match');
-    if (!S.room) {
-      box.replaceChildren();
+  /* Both captains slam in (Away mirrored), the schools and the pitch along the bottom. */
+  function vsFill() {
+    if (!S.room) return;
+    const v = roomView(S.room), mt = matchOf(S.room.rules);
+    const captain = (seat, t) => {
+      const [c, d] = seat === 'home' ? TEAM.home : TEAM.away;
+      return [A ? A.make('captain-' + t) : null, h('span', { class: 'vs-cap-px' }, P.jersey(seat === 'home' ? 1 : 2, c, d), P.crest(t))];
+    };
+    $('#vs-cap-home').replaceChildren(...captain('home', mt.home));
+    $('#vs-cap-away').replaceChildren(...captain('away', mt.away));
+    const school = (seat, t, m) => [crestArt(t, 'vs-crest'), h('span', { class: 'vs-names' },
+      h('b', { class: 'vs-jp', lang: 'ja', text: teamInfo(t).jp }),
+      h('span', { class: 'vs-en', text: teamInfo(t).name + (seat === 'away' && mt.home === mt.away ? ' · 2nd kit' : '') }),
+      h('span', { class: 'vs-who', text: m ? m.name : seat === 'home' ? 'Home' : 'Away' }))];
+    $('#vs-school-home').replaceChildren(...school('home', mt.home, v.home));
+    $('#vs-school-away').replaceChildren(...school('away', mt.away, v.away));
+    $('#vs-pitch-card').replaceChildren(pitchThumb(mt.ground), h('b', null, ...groundLabel(mt.ground)));
+    $('#vs-ref').replaceChildren(...[A ? A.make('referee') : null, P.icon('whistle')].filter(Boolean));
+    if (A) A.bind($('#ov-vs'));
+  }
+
+  function vsOpen() {
+    if (S.vs) return;
+    S.vs = { kicked: false };
+    vsFill();
+    const ov = $('#ov-vs');
+    ov.className = 'overlay ov-vs';
+    ov.hidden = false;
+    void ov.offsetWidth;
+    ov.classList.add('go', 'slam');
+    AU.unlock();
+    AU.sfx('vs-slam');
+    later('vsref', still.matches ? 0 : 650, () => { if (S.vs) ov.classList.add('ref'); });
+  }
+
+  function vsNumber(content, word) {
+    const num = $('#vs-count');
+    num.classList.remove('word', 'pop');
+    num.classList.toggle('word', !!word);
+    num.replaceChildren(content);
+    void num.offsetWidth;
+    num.classList.add('pop');
+  }
+
+  function vsCount(n) {
+    vsOpen();
+    const s = String(n == null ? '' : n);
+    vsNumber(P.supports(s, true) ? P.text(s, PX.countBig) : P.text(s, PX.count), false);
+    $('#vs-say').textContent = 'Kick-off in ' + s + '. ' + (S.room ? fixture(matchOf(S.room.rules)) : '');
+    AU.sfx('count');
+  }
+
+  /* KICK OFF: the whistle, the crowd, the fanfare; then the splash fades into the match. */
+  function vsKick() {
+    vsOpen();
+    if (S.vs.kicked) return;
+    S.vs.kicked = true;
+    const ov = $('#ov-vs');
+    ov.classList.add('ref');
+    ov.classList.remove('whistled');
+    void ov.offsetWidth;
+    ov.classList.add('whistled');
+    vsNumber(P.text('KICK OFF!', PX.count), true);
+    $('#vs-say').textContent = 'Kick off!';
+    whistle('whistle');
+    AU.sfx('crowd-roar');
+    AU.sting('kickoff');
+    later('vsout', still.matches ? 1000 : 1900, () => vsClose());
+  }
+
+  function vsClose(now) {
+    clearTimeout(timers.vsout);
+    clearTimeout(timers.vsref);
+    const ov = $('#ov-vs');
+    const done = () => {
+      clearTimeout(timers.vshide);
+      ov.hidden = true;
+      ov.className = 'overlay ov-vs';
+      const was = S.vs;
+      S.vs = null;
+      if (was && S.match && $('#ov-match').hidden) showMatch();
+    };
+    if (!S.vs || now === true || still.matches || ov.hidden) {
+      done();
       return;
     }
-    const mt = matchOf(S.room.rules);
-    box.replaceChildren(
-      h('span', { class: 'fx-team' }, P.crest(mt.home), teamInfo(mt.home).name),
-      h('span', { class: 'fx-vs', text: 'vs' }),
-      h('span', { class: 'fx-team' }, teamInfo(mt.away).name, P.crest(mt.away)),
-      h('span', { class: 'fx-pitch' }, P.ground(mt.ground), ...groundLabel(mt.ground)));
-  }
-
-  function showCountdown(n) {
-    const ov = $('#ov-count'), num = $('#count-num');
-    ov.hidden = false;
-    $('#count-k').textContent = 'Kick-off in';
-    const s = String(n == null ? '' : n);
-    num.classList.remove('word', 'pop');
-    num.replaceChildren(P.supports(s, true) ? P.text(s, PX.countBig) : P.text(s, PX.count));
-    fixtureLine();
-    void num.offsetWidth;
-    num.classList.add('pop');
-    whistle('peep');
-  }
-
-  function kickoffFlash() {
-    const ov = $('#ov-count'), num = $('#count-num');
-    ov.hidden = false;
-    $('#count-k').textContent = 'Here we go';
-    num.classList.remove('pop');
-    num.classList.add('word');
-    num.replaceChildren(P.text('KICK OFF!', PX.count));
-    fixtureLine();
-    void num.offsetWidth;
-    num.classList.add('pop');
-    whistle('kickoff');
-    later('count', 1400, hideCountdown);
-  }
-
-  function hideCountdown() {
-    clearTimeout(timers.count);
-    $('#ov-count').hidden = true;
+    ov.classList.add('out');
+    later('vshide', 450, done);
   }
 
   function onMatch(m) {
     if (!m) return;
     S.match = m;
     clearTimeout(S.matchTimer);
-    if (m.phase === 'starting') {
-      hideCountdown();
-      whistle('kickoff');
+    if (m.phase === 'starting' || m.phase === 'playing') {
+      if (S.vs && !S.vs.kicked) vsKick();
+      if (m.phase === 'playing') later('away', 2600, () => { if (S.match && S.match.phase === 'playing') AU.away(true); });
     }
     if (m.phase === 'ended') {
-      hideCountdown();
-      whistle('fullTime');
+      vsClose(true);
+      clearTimeout(timers.away);
+      AU.away(false);
+      fullTimeSounds();
       refreshSettings();
       if (m.reason) S.matchReason = m.reason;
       S.endedAt = performance.now();
       S.matchTimer = setTimeout(closeMatch, 9000);
     }
+    if (S.vs) return;
+    showMatch();
+  }
+
+  function showMatch() {
     renderMatch();
     const ov = $('#ov-match');
     if (ov.hidden) openOverlay(ov, { cancel: () => { if (S.match && S.match.phase === 'ended') closeMatch(); } });
@@ -1676,26 +2048,28 @@
     const mt = matchOf(S.room && S.room.rules);
     const mine = m.slot === 0 ? mt.home : m.slot === 1 ? mt.away : null;
     const side = m.slot === 0 ? 'Home (player 1)' : m.slot === 1 ? 'Away (player 2)' : null;
-    const fullTime = m.phase === 'ended' && (!m.reason || /full[ -]?time/i.test(m.reason));
-    const title = m.phase === 'ended' ? (fullTime ? 'FULL TIME' : 'MATCH OVER') : m.phase === 'starting' ? 'KICK OFF!' : 'MATCH ON';
+    const ended = m.phase === 'ended';
+    const fullTime = ended && (!m.reason || /full[ -]?time/i.test(m.reason));
+    const title = ended ? (fullTime ? 'FULL TIME' : 'MATCH OVER') : m.phase === 'starting' ? 'KICK OFF!' : 'MATCH ON';
     const card = $('#match-card');
-    const team = (which, t, player) => h('div', { class: 'match-side match-side--' + which }, P.crest(t),
+    const team = (which, t, player) => h('div', { class: 'match-side match-side--' + which }, crestArt(t, 'ms-crest'),
       h('span', { class: 'ms-names' }, h('b', { text: teamInfo(t).name }), h('small', { text: player })));
     const vs = h('div', { class: 'match-vs' },
       team('home', mt.home, v && v.home ? v.home.name : 'Home'),
       h('span', { class: 'vs-mark', text: 'VS' }),
       team('away', mt.away, v && v.away ? v.away.name : 'Away'));
     const kids = [
+      ended && fullTime ? artPair('match-trophy' + (card.querySelector('.match-trophy') ? '' : ' fresh'), 'trophy', P.icon('cup')) : null,
       h('h2', { class: 'sr', id: 'match-h', text: title }),
       h('div', { class: 'match-title', 'aria-hidden': 'true' }, P.text(title, PX.title)),
       vs,
-      h('p', { class: 'match-pitch' }, P.ground(mt.ground), ...groundLabel(mt.ground)),
+      h('p', { class: 'match-pitch' }, pitchThumb(mt.ground, 'ms-pitch'), ...groundLabel(mt.ground)),
     ];
     const you = side ? 'You play ' + side + ' with ' + teamInfo(mine).name + '. ' : '';
     if (m.phase === 'starting') {
       kids.push(h('p', { class: 'sub', text: 'Straight to kick-off: no title, no menus.' }), h('p', { class: 'detail', text: you }));
     } else if (m.phase === 'playing') {
-      kids.push(h('p', { class: 'sub', text: 'The game plays in its own window.' }),
+      kids.push(h('p', { class: 'sub', text: 'Match in progress, in the game\'s own window.' }),
         h('p', { class: 'detail', text: you + 'At full time you come back here. Escape ends the match for both of you.' }));
     } else {
       const reason = S.result || (fullTime ? 'Good game!' : capital(m.reason));
@@ -1704,7 +2078,8 @@
         h('small', { class: 'auto', text: 'Back to the room by itself in a few seconds.' }));
     }
     const focused = document.activeElement && card.contains(document.activeElement);
-    card.replaceChildren(...kids);
+    card.classList.toggle('ended', ended && fullTime);
+    card.replaceChildren(...kids.filter(Boolean));
     if (focused) {
       const f = card.querySelector('[data-default]');
       if (f) f.focus();
@@ -1717,7 +2092,6 @@
     closeOverlay($('#ov-match'));
     if (S.room && S.screen === 'room' && !topOverlay()) focusScreen('room', defaultFocus('room'));
   }
-
   /* ---------- hints bar ---------- */
 
   function renderHints() {
@@ -1726,6 +2100,7 @@
     let items;
     if (S.capture) items = [[S.capture.device === 'gamepad' ? 'Esc' : k('B', 'Esc'), 'Cancel', S.capture.device === 'gamepad' ? false : pad]];
     else if (topOverlay()) items = [[k('A', 'Enter'), 'Choose'], [k('B', 'Esc'), 'Back']];
+    else if (S.screen === 'home' && S.attract) items = [[k('Start', 'Enter'), 'Push start']];
     else {
       items = [[k('A', 'Enter'), 'Choose']];
       if (S.screen !== 'home' && S.screen !== 'first-run') items.push([k('B', 'Esc'), S.screen === 'room' ? 'Leave' : 'Back']);
@@ -1800,16 +2175,31 @@
     if (best) {
       best.focus({ preventScroll: true });
       best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      SND.move();
+      AU.sfx('ui-move');
     }
   }
 
+  const QUIET_KEYS = /^(Tab|Shift|Control|Alt|Meta|AltGraph|CapsLock|NumLock|ScrollLock|ContextMenu|F\d+|Unidentified)$/;
+
   function onKeyDown(e) {
     setInput('keys');
-    SND.unlock();
+    AU.unlock();
     S.untouched = false;
+    S.idleAt = performance.now();
     if (S.capture) {
       captureKey(e);
+      return;
+    }
+    if (S.screen === 'controls' && !e.repeat) {
+      const n = K.sdlName(e.code);
+      if (n) {
+        S.kbHeld.add(bindKey(n));
+        liveActions();
+      }
+    }
+    if (S.screen === 'home' && S.attract && !topOverlay() && !QUIET_KEYS.test(e.key)) {
+      e.preventDefault();
+      if (!e.repeat) pressStart();
       return;
     }
     const t = e.target;
@@ -1849,6 +2239,11 @@
   }
 
   function onKeyUp(e) {
+    if (S.kbHeld.size) {
+      const n = K.sdlName(e.code);
+      if (n) S.kbHeld.delete(bindKey(n));
+      liveActions();
+    }
     if (S.capture || (S.swallowKeyUp && e.code === S.swallowKeyUp)) {
       e.preventDefault();
       e.stopPropagation();
@@ -1862,6 +2257,7 @@
 
   function padFrame(now) {
     requestAnimationFrame(padFrame);
+    if (S.screen === 'home' && !S.attract && now - S.idleAt > ATTRACT_MS) attractAgain();
     const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter((p) => p && p.connected) : [];
     if (S.screen === 'controls') livePad(pads);
     if (!pads.length || !document.hasFocus()) {
@@ -1889,6 +2285,14 @@
     if (dir || Object.keys(down).some((i) => edge(i))) {
       setInput('pad');
       S.untouched = false;
+      S.idleAt = now;
+    }
+    if (S.screen === 'home' && S.attract && !topOverlay() && (edge(0) || edge(1) || edge(9))) {
+      AU.unlock();
+      pressStart();
+      GP.prev = down;
+      GP.dir = dir;
+      return;
     }
     if (S.capture) {
       if (edge(1)) cancelCapture();
@@ -1910,7 +2314,7 @@
     if (edge(1)) back();
     if (S.screen === 'controls' && !topOverlay() && (edge(4) || edge(5))) {
       setPlayer(edge(4) ? 0 : 1);
-      SND.move();
+      AU.sfx('ui-toggle');
     }
     GP.prev = down;
   }
@@ -1918,13 +2322,13 @@
   function padDir(dir) {
     const a = document.activeElement;
     if (isRange(a) && (dir === 'left' || dir === 'right')) {
-      const step = a.id === 'volume' ? 5 : 1;
+      const step = Number(a.max) >= 100 ? 5 : 1;
       const v = Math.min(Number(a.max), Math.max(Number(a.min), Number(a.value) + (dir === 'left' ? -step : step)));
       if (v !== Number(a.value)) {
         a.value = String(v);
         a.dispatchEvent(new Event('input', { bubbles: true }));
         a.dispatchEvent(new Event('change', { bubbles: true }));
-        SND.move();
+        AU.sfx('ui-move');
       }
       return;
     }
@@ -1947,7 +2351,6 @@
       else if (a.id === 'name') commitName();
       return;
     }
-    SND.select();
     a.click();
   }
 
@@ -1972,28 +2375,88 @@
 
   /* ---------- wiring ---------- */
 
+  /* A sound for every press: back for the ways out, a toggle for switches and tabs, a select for the rest. */
+  const BACKISH = '[data-back], #leave-btn, #team-cancel, #pitch-cancel, #cf-no, #run-hide, #mi-quit';
+
+  function clickSound(e) {
+    const b = e.target.closest && e.target.closest('button');
+    if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true' || b.closest('[data-sfx="none"]')) return;
+    if (S.attract && b.id === 'push-start') return;
+    if (b.matches(BACKISH)) AU.sfx('ui-back');
+    else if (b.matches('[role="switch"], [role="tab"], [role="radio"]')) AU.sfx('ui-toggle');
+    else AU.sfx('ui-select');
+  }
+
+  /* The title painting follows the mouse a little. */
+  let tilt = 0;
+  function onPointerMove(e) {
+    if (S.screen !== 'home' || still.matches || tilt) return;
+    tilt = requestAnimationFrame(() => {
+      tilt = 0;
+      const box = $('#scenes .scene--title .parallax');
+      if (!box) return;
+      box.style.setProperty('--px', ((e.clientX / window.innerWidth - 0.5) * -22).toFixed(1) + 'px');
+      box.style.setProperty('--py', ((e.clientY / window.innerHeight - 0.5) * -12).toFixed(1) + 'px');
+    });
+  }
+
+  /* Film grain for the painted scenes: a tile of noise made here (no image file). */
+  function makeGrain() {
+    try {
+      const c = document.createElement('canvas');
+      c.width = c.height = 160;
+      const g = c.getContext('2d');
+      const img = g.createImageData(160, 160);
+      for (let i = 0; i < img.data.length; i += 4) {
+        const v = (Math.random() * 255) | 0;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+        img.data[i + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+      document.documentElement.style.setProperty('--grain', 'url(' + c.toDataURL('image/png') + ')');
+    } catch (_) {
+      /* no grain */
+    }
+  }
+
   function wire() {
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('blur', () => {
+      S.kbHeld.clear();
+      liveActions();
+    });
     window.addEventListener('pointerdown', (e) => {
       setInput('pointer');
-      SND.unlock();
+      AU.unlock();
       S.untouched = false;
+      S.idleAt = performance.now();
       if (S.capture && !S.capture.btn.contains(e.target)) cancelCapture();
     }, true);
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('click', clickSound, true);
     window.addEventListener('dragover', (e) => e.preventDefault());
     window.addEventListener('drop', (e) => e.preventDefault());
     window.addEventListener('contextmenu', (e) => { if (!isTyping(e.target)) e.preventDefault(); });
+    window.addEventListener('resize', () => { if (S.screen === 'first-run') placeTv(); });
+    window.addEventListener('nsr-art', (e) => {
+      const d = e.detail || {};
+      if (d.name === 'crt-room' && S.screen === 'first-run') placeTv();
+      if (d.name === 'controller' && d.ok) placePad8();
+      if (d.name === 'keyart' || d.name === 'stadium-night') stadiumNeeded();
+    });
 
     for (const b of $$('[data-back]')) b.addEventListener('click', back);
     $('#choose-rom').addEventListener('click', chooseRom);
 
+    $('#push-start').addEventListener('click', pressStart);
+    $('#scr-home').addEventListener('click', () => { if (S.attract) pressStart(); });
     $('#mi-kickoff').addEventListener('click', () => play(false));
     $('#mi-continue').addEventListener('click', () => play(true));
-    $('#mi-online').addEventListener('click', () => { SND.select(); go('browse'); });
-    $('#mi-settings').addEventListener('click', () => { SND.select(); go('settings'); });
-    $('#mi-controls').addEventListener('click', () => { SND.select(); go('controls'); });
-    $('#mi-quit').addEventListener('click', () => { SND.back(); quietly(call('quit')); });
+    $('#mi-online').addEventListener('click', () => go('browse'));
+    $('#mi-settings').addEventListener('click', () => go('settings'));
+    $('#mi-controls').addEventListener('click', () => go('controls'));
+    $('#mi-quit').addEventListener('click', () => quietly(call('quit')));
     const help = (e) => {
       const mi = e.target.closest && e.target.closest('.mi');
       if (mi) $('#menu-help').textContent = mi.dataset.help;
@@ -2025,6 +2488,26 @@
       const v = Number(vol.value);
       save((st) => { st.volume = v; }, 'volume');
     });
+    $('#sw-mute').addEventListener('click', () => {
+      const mute = !AU.prefs().mute;
+      AU.setPrefs({ mute });
+      renderAudioPrefs();
+      if (!mute) AU.sfx('ui-toggle');
+    });
+    for (const [id, key] of [['#music-vol', 'music'], ['#sfx-vol', 'sounds']]) {
+      const el = $(id);
+      el.addEventListener('input', () => {
+        el.dataset.dragging = '1';
+        AU.setPrefs({ [key]: Number(el.value) });
+        renderAudioPrefs();
+        if (key === 'sounds') AU.sfx('ui-move', { gap: 90 });
+      });
+      el.addEventListener('change', () => {
+        delete el.dataset.dragging;
+        AU.setPrefs({ [key]: Number(el.value) });
+        renderAudioPrefs();
+      });
+    }
     $('#reset').addEventListener('click', restoreDefaults);
     /* Back from the game, or from another window: the files may have changed meanwhile. */
     const wake = () => {
@@ -2033,6 +2516,11 @@
     };
     window.addEventListener('focus', wake);
     document.addEventListener('visibilitychange', wake);
+    /* Hidden while the game plays: the music fades out, and comes back with the window. */
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) AU.away(true);
+      else if (!S.running && !(S.match && S.match.phase === 'playing')) AU.away(false);
+    });
 
     $$('.ptab').forEach((t) => t.addEventListener('click', () => setPlayer(Number(t.dataset.player))));
 
@@ -2045,14 +2533,14 @@
 
     $('#leave-btn').addEventListener('click', leaveRoom);
     $('#team-cancel').addEventListener('click', () => closeOverlay($('#ov-team')));
+    $('#pitch-cancel').addEventListener('click', () => closeOverlay($('#ov-pitch')));
     $('#room-code').addEventListener('click', copyCode);
     $('#ready-btn').addEventListener('click', () => {
       const me = S.room && S.room.members.find((m) => m.id === S.room.you);
       if (!me) return;
-      SND.select();
       quietly(call('lobby_ready', { ready: !me.ready }));
     });
-    $('#kickoff-btn').addEventListener('click', () => { SND.select(); quietly(call('lobby_kickoff')); });
+    $('#kickoff-btn').addEventListener('click', () => quietly(call('lobby_kickoff')));
     $$('#rule-mode button').forEach((b) => b.addEventListener('click', () => sendRules({ mode: b.dataset.mode })));
     $('#sw-room-slowdown').addEventListener('click', () => S.room && sendRules({ removeSlowdown: !S.room.rules.removeSlowdown }));
     const delay = $('#rule-delay');
@@ -2071,6 +2559,18 @@
 
   /* ---------- start ---------- */
 
+  /* What the first screen shows loads first; the rest while the launcher idles. */
+  function loadMedia(first) {
+    const music = MUSIC[first];
+    AU.preload(SFX.concat(music ? [music] : []));
+    if (!A) return;
+    A.warm(first === 'first-run' ? ART_FIRST.concat(ART_TITLE) : ART_TITLE);
+    setTimeout(() => {
+      A.idle(ART_LATER.concat(ART_FIRST, ART_TITLE));
+      AU.preload(SFX_LATER);
+    }, 1200);
+  }
+
   async function boot() {
     if (!window.__TAURI__) {
       try {
@@ -2086,12 +2586,15 @@
     }
     invoke = window.__TAURI__.core.invoke;
     listen = window.__TAURI__.event.listen;
+    makeGrain();
     pixelize(document);
     buildShapes();
     buildBindRows();
     buildPadArt();
+    buildPad8();
     buildFavourites();
-    buildPitches();
+    $('#rooms-led').replaceChildren(P.led('ROOMS ON YOUR NETWORK'));
+    $('#rooms-marquee').replaceChildren(P.led('LOOKING FOR ROOMS'));
     wire();
     renderHints();
 
@@ -2125,15 +2628,21 @@
     if (mock.joinVia) S.joinVia = mock.joinVia;
 
     S.booted = true;
+    const first = !status || status.rom === 'missing' ? 'first-run' : S.room ? 'room' : SCREENS[mock.start] ? mock.start : 'home';
+    loadMedia(first);
+    if (A) await Promise.race([A.ready, sleep(400)]);
     if (window.NSR_STADIUM) window.NSR_STADIUM.start();
     requestAnimationFrame(padFrame);
     document.body.classList.add('ready');
-    const first = !status || status.rom === 'missing' ? 'first-run' : S.room ? 'room' : SCREENS[mock.start] ? mock.start : 'home';
     if (S.room) {
       trackResult(null, S.room);
       seatMoves(S.room);
     }
-    go(first, { instant: true });
+    go(first, { instant: true, attract: first === 'home' && !mock.menu });
+    if (first === 'home') {
+      crtOn();
+      AU.sfx('power-on', { gain: 0.5 });
+    }
     if (S.room) phaseChange(null, S.room);
   }
 

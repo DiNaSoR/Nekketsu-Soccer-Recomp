@@ -4,13 +4,16 @@
  * contract (section 4) with made-up data, checks the arguments the UI sends, and plays out rooms, kick-offs and
  * matches by itself. Pick a scenario with the URL hash (changing it reloads):
  *
- *   #first-run  no copy of the game yet (drop a .nes on the window or choose one: it is really checked)
- *   #home       the title screen, the game being prepared for this computer
+ *   #first-run  no copy of the game yet, the TV in the game room (drop a .nes on the window or choose one: it is
+ *               really checked; #first-run-ok plays the cartridge going in with a pretend copy)
+ *   #home       the title waiting behind PUSH START, the game being prepared for this computer
+ *   #menu       the title with its menu open
  *   #settings   #controls   #browse      those screens directly
  *   #room-host  your own room, a friend at Away who is ready
  *   #room-guest someone else's room, you at Away
- *   #room-teams your own room with other schools and pitch chosen (Shiguma vs Hattori)
- *   #countdown  a kick-off counting down      #playing  a match in progress
+ *   #room-teams your own room with other schools and pitch chosen (Shiguma vs Hattori on the rocky pitch)
+ *   #countdown  the VS splash: a kick-off counting down, then the match      #playing  a match in progress
+ *   #final-whistle  you play Home; full time comes a moment later: the trophy, then the result in the room
  *   #full-time  watching from the bench as a match ends: the result line comes back to the room
  *
  * In a room, chat "/close" (the host closes the room) or "/kick" (you are sent off) tries those paths. From the console,
@@ -22,11 +25,13 @@
   'use strict';
   if (window.__TAURI__) return;
 
-  const SCENARIOS = ['first-run', 'home', 'settings', 'controls', 'browse', 'room-host', 'room-guest', 'room-teams', 'countdown', 'playing', 'full-time'];
+  const SCENARIOS = ['first-run', 'first-run-ok', 'home', 'menu', 'settings', 'controls', 'browse', 'room-host', 'room-guest', 'room-teams', 'countdown',
+    'playing', 'final-whistle', 'full-time'];
   const scenario = SCENARIOS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   window.addEventListener('hashchange', () => location.reload());
   /* What app.js may read in a preview: where to start, and what a real session would have told it before. */
-  window.__NSR_MOCK__ = { scenario, start: ['settings', 'controls', 'browse'].includes(scenario) ? scenario : null };
+  window.__NSR_MOCK__ = { scenario, start: ['settings', 'controls', 'browse'].includes(scenario) ? scenario : null, menu: scenario === 'menu' };
+  const firstRun = scenario === 'first-run' || scenario === 'first-run-ok';
 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const clone = (v) => (v === undefined ? null : JSON.parse(JSON.stringify(v)));
@@ -76,7 +81,7 @@
   });
 
   let settings = Object.assign(usual(), { netplay: { name: 'Player', lobbyPort: 47778, gamePort: 47779, mode: 'rollback', delay: 2, team: 0 } });
-  if (scenario !== 'first-run') {
+  if (!firstRun) {
     settings.screen = 'wide';
     settings.smoothMotion = true;
     settings.volume = 80;
@@ -124,10 +129,10 @@
 
   const BUILD = '3fa9c1d2e4b7';
   const status = {
-    rom: scenario === 'first-run' ? 'missing' : 'ready',
+    rom: firstRun ? 'missing' : 'ready',
     engine: 'packaged',
-    native: scenario === 'first-run' ? { state: 'unavailable', done: 0, total: 0, message: null } : { state: 'compiling', done: 37, total: 112, message: null },
-    hasPlace: scenario !== 'first-run',
+    native: firstRun ? { state: 'unavailable', done: 0, total: 0, message: null } : { state: 'compiling', done: 37, total: 112, message: null },
+    hasPlace: !firstRun,
     version: '1.0',
     build: BUILD,
     root: 'C:\\Games\\Nekketsu-Soccer-Recomp',
@@ -373,10 +378,18 @@
 
   function onListen(event) {
     if (event === 'lobby-room' && room) push();
-    if (event === 'match' && scenario === 'playing' && room) {
+    if (event === 'match' && (scenario === 'playing' || scenario === 'final-whistle') && room) {
       emit('match', { phase: 'playing', slot: 0, reason: null });
-      after(15000, () => fullTime('full time'));
+      after(scenario === 'final-whistle' ? 1200 : 15000, () => fullTime('full time'));
     }
+    /* The preview's own way to see the cartridge go in: a pretend copy, accepted a moment after the TV is up. */
+    if (event === 'rom-result' && scenario === 'first-run-ok')
+      setTimeout(() => {
+        status.rom = 'ready';
+        status.native = { state: 'waiting', done: 0, total: 0, message: null };
+        emit('rom-result', { ok: true, message: 'Your copy of the game is ready. Have a good match!' });
+        emit('status', status);
+      }, 1400);
     if (event === 'lobby-room' && scenario === 'countdown' && room && room.phase === 'lobby') after(200, countdown);
     if (event === 'lobby-room' && scenario === 'full-time' && room && room.phase === 'playing') after(900, () => fullTime('full time'));
   }
@@ -385,8 +398,8 @@
   if (scenario === 'room-guest') guestScenario();
   if (scenario === 'room-teams') hostScenario({ rules: { homeTeam: 2, awayTeam: 4, ground: 3 } });
   if (scenario === 'countdown') hostScenario({ ready: true });
-  if (scenario === 'playing') {
-    hostScenario({ ready: true });
+  if (scenario === 'playing' || scenario === 'final-whistle') {
+    hostScenario({ ready: true, rules: scenario === 'final-whistle' ? { homeTeam: 0, awayTeam: 2, ground: 5 } : undefined });
     room.phase = 'playing';
     for (const m of room.members) m.inMatch = m.seat !== 'bench';
   }

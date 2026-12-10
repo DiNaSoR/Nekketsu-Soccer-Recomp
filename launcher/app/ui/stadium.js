@@ -306,7 +306,7 @@
 
   function loop(now) {
     raf = 0;
-    if (!running) return;
+    if (!running || paused) return;
     if (now - lastDraw >= 50) {
       lastDraw = now;
       frame(now);
@@ -330,6 +330,13 @@
     frame(performance.now());
   }
 
+  /* Not drawn while a painted scene covers it. */
+  let paused = false;
+  function pause(on) {
+    paused = !!on;
+    if (!paused && running && !raf && !still.matches && !document.hidden) raf = requestAnimationFrame(loop);
+  }
+
   function start() {
     running = true;
     resize();
@@ -348,5 +355,5 @@
   };
   if (still.addEventListener) still.addEventListener('change', onMotionPref);
 
-  window.NSR_STADIUM = { start };
+  window.NSR_STADIUM = { start, pause };
 })();

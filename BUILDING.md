@@ -65,7 +65,7 @@ of `nes_game.exe` is another one.
 | `src/native.c` | loads the game as compiled on the player's computer |
 | `src/online.c` | online matches: what both computers must share, leaving a match |
 | `src/match.c` | `--match`: a practice match straight from power-on, the game's own menus played unseen with the room's teams and pitch; online, the end of the session at full time |
-| `launcher/app` | the program people open (Tauri, Rust): choosing their copy, settings, controls, online rooms, compiling in the background; `ui/` is its window |
+| `launcher/app` | the program people open (Tauri, Rust): choosing their copy, settings, controls, online rooms, compiling in the background; `ui/` is its window, `ui/assets/` its own art, music and sounds (how they were made: `launcher/MEDIA.md`) |
 | `launcher/lobby` | online rooms on the network: finding them, seats, chat, and how a match starts |
 | `src/launcher.c`, `src/settings.*` | the Classic launcher: the same without online rooms, for a PC whose WebView2 is missing |
 | `game.toml`, `cycle_seeds.txt` | what NESRecomp needs to know of the game: where the hooks are, where code starts (addresses only) |

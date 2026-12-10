@@ -1,0 +1,221 @@
+{
+  "version": 1,
+  "format": "Ogg Opus (.ogg), 48 kHz stereo; music ~96 kb/s VBR, sfx ~64 kb/s VBR",
+  "loudness": "music -16 LUFS integrated (static gain, true peak <= -1 dBTP); sfx peak-normalised to -3 dBFS true peak",
+  "usage": "Times are seconds of the decoded audio (Opus pre-skip removed; ffprobe may print ~6.5 ms more). Loops: play the whole file once, then repeat [loopStart, loopEnd) sample-accurately, e.g. Web Audio AudioBufferSourceNode with loop=true, loopStart, loopEnd. loopEnd is the end of the file and the seam is pre-crossfaded, so no extra fades are needed. volume = suggested gain 0..1 (multiply by the user volume); it balances the files against each other.",
+  "files": {
+    "title": {
+      "file": "title.ogg",
+      "kind": "music",
+      "duration": 102.4,
+      "loop": true,
+      "loopStart": 12.8,
+      "loopEnd": 102.4,
+      "volume": 0.7,
+      "bpm": 150,
+      "description": "Title theme: hot-blooded 8-bit anthem in D major, 150 BPM. 8-bar intro (bars 0-7), then a 56-bar loop (bars 8-63) that ends on a V7 fill back into the main phrase."
+    },
+    "lobby": {
+      "file": "lobby.ogg",
+      "kind": "music",
+      "duration": 94.285708,
+      "loop": true,
+      "loopStart": 4.285708,
+      "loopEnd": 94.285708,
+      "volume": 0.6,
+      "bpm": 112,
+      "description": "Lobby / locker-room groove: funky syncopated triangle-bass chiptune on A, 112 BPM. 2-bar bass-and-drums intro, then a 42-bar loop (groove A, breakdown/B section, groove A again)."
+    },
+    "menu": {
+      "file": "menu.ogg",
+      "kind": "music",
+      "duration": 70.0,
+      "loop": true,
+      "loopStart": 10.0,
+      "loopEnd": 70.0,
+      "volume": 0.55,
+      "bpm": 96,
+      "description": "Options menu: calm arpeggiated chiptune in F major (Fmaj7/Cmaj7 colours), 96 BPM. 4-bar arpeggio intro, then a 24-bar loop that builds and thins back to the opening arpeggios."
+    },
+    "kickoff": {
+      "file": "kickoff.ogg",
+      "kind": "music",
+      "duration": 7.0,
+      "loop": false,
+      "volume": 0.8,
+      "bpm": 150,
+      "description": "Kickoff fanfare: 4 bars of a dramatic descending build (Dm-C-Bb-A) ending on one big D-major hit."
+    },
+    "fulltime": {
+      "file": "fulltime.ogg",
+      "kind": "music",
+      "duration": 8.0,
+      "loop": false,
+      "volume": 0.8,
+      "bpm": 140,
+      "description": "Full-time victory jingle in C major (I-IV-vi-V-I) with a drum fill and a ringing final chord."
+    },
+    "ui-move": {
+      "file": "ui-move.ogg",
+      "kind": "sfx",
+      "duration": 0.0985,
+      "loop": false,
+      "volume": 0.58,
+      "description": "Menu cursor move: one tiny square-wave tick."
+    },
+    "ui-select": {
+      "file": "ui-select.ogg",
+      "kind": "sfx",
+      "duration": 0.320229,
+      "loop": false,
+      "volume": 0.31,
+      "description": "Menu confirm: quick rising square-wave blips."
+    },
+    "ui-back": {
+      "file": "ui-back.ogg",
+      "kind": "sfx",
+      "duration": 0.225625,
+      "loop": false,
+      "volume": 0.28,
+      "description": "Menu back/cancel: one short low square-wave blip."
+    },
+    "ui-error": {
+      "file": "ui-error.ogg",
+      "kind": "sfx",
+      "duration": 0.249771,
+      "loop": false,
+      "volume": 0.43,
+      "description": "Error / denied: two short low gritty buzzes."
+    },
+    "ui-toggle": {
+      "file": "ui-toggle.ogg",
+      "kind": "sfx",
+      "duration": 0.129667,
+      "loop": false,
+      "volume": 0.5,
+      "description": "Toggle switch: one crisp blip with a small upward pitch flick."
+    },
+    "chat-pop": {
+      "file": "chat-pop.ogg",
+      "kind": "sfx",
+      "duration": 0.26725,
+      "loop": false,
+      "volume": 0.49,
+      "description": "Chat message: bubbly rising 8-bit pops."
+    },
+    "copy": {
+      "file": "copy.ogg",
+      "kind": "sfx",
+      "duration": 0.4055,
+      "loop": false,
+      "volume": 0.2,
+      "description": "Copied to clipboard: sparkly rising square-wave arpeggio."
+    },
+    "join": {
+      "file": "join.ogg",
+      "kind": "sfx",
+      "duration": 0.602854,
+      "loop": false,
+      "volume": 0.36,
+      "description": "Player joined: cheerful rising 8-bit arpeggio."
+    },
+    "leave": {
+      "file": "leave.ogg",
+      "kind": "sfx",
+      "duration": 0.381042,
+      "loop": false,
+      "volume": 0.29,
+      "description": "Player left: descending 8-bit arpeggio."
+    },
+    "ready": {
+      "file": "ready.ogg",
+      "kind": "sfx",
+      "duration": 0.542625,
+      "loop": false,
+      "volume": 0.36,
+      "description": "Ready: bright rising two-note blip."
+    },
+    "unready": {
+      "file": "unready.ogg",
+      "kind": "sfx",
+      "duration": 0.127354,
+      "loop": false,
+      "volume": 0.44,
+      "description": "Not ready: one short muted blip."
+    },
+    "count": {
+      "file": "count.ogg",
+      "kind": "sfx",
+      "duration": 0.108042,
+      "loop": false,
+      "volume": 0.91,
+      "description": "Countdown beep (C6, ~0.1 s); play once per count."
+    },
+    "go": {
+      "file": "go.ogg",
+      "kind": "sfx",
+      "duration": 0.8,
+      "loop": false,
+      "volume": 0.35,
+      "description": "Countdown GO: long bright beep (E6), higher than the count beep."
+    },
+    "whistle": {
+      "file": "whistle.ogg",
+      "kind": "sfx",
+      "duration": 1.028458,
+      "loop": false,
+      "volume": 0.33,
+      "description": "Referee's pea whistle: one trilling blast (~0.8 s)."
+    },
+    "whistle-fulltime": {
+      "file": "whistle-fulltime.ogg",
+      "kind": "sfx",
+      "duration": 2.609771,
+      "loop": false,
+      "volume": 0.3,
+      "description": "Full-time whistle: three blasts, short-short-long."
+    },
+    "crowd-roar": {
+      "file": "crowd-roar.ogg",
+      "kind": "sfx",
+      "duration": 4.470042,
+      "loop": false,
+      "volume": 0.43,
+      "description": "Stadium crowd erupts into a roar and settles (~4.4 s)."
+    },
+    "crowd-loop": {
+      "file": "crowd-loop.ogg",
+      "kind": "sfx",
+      "duration": 20.0,
+      "loop": true,
+      "loopStart": 0.0,
+      "loopEnd": 20.0,
+      "volume": 0.16,
+      "description": "Stadium crowd ambience, seamless 20 s loop (whole file)."
+    },
+    "cartridge": {
+      "file": "cartridge.ogg",
+      "kind": "sfx",
+      "duration": 1.010396,
+      "loop": false,
+      "volume": 1.0,
+      "description": "Plastic cartridge slid into the console slot, then a solid click-clunk."
+    },
+    "power-on": {
+      "file": "power-on.ogg",
+      "kind": "sfx",
+      "duration": 2.387604,
+      "loop": false,
+      "volume": 1.0,
+      "description": "CRT TV power-on: switch thunk, rising tube whine and static."
+    },
+    "vs-slam": {
+      "file": "vs-slam.ogg",
+      "kind": "sfx",
+      "duration": 1.21,
+      "loop": false,
+      "volume": 0.93,
+      "description": "VS screen slam: punchy impact boom with a crash and rumble tail."
+    }
+  }
+}

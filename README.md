@@ -63,7 +63,8 @@ whole file and still works; so does a copy without a header.
 | Window | Window | Full screen |
 
 Also: volume, keyboard and gamepad buttons for two players, and [online matches](#online-matches) against a friend. Every change is
-saved at once, in one window. There are no commands to type and no files to edit.
+saved at once, in one window. There are no commands to type and no files to edit. The launcher has its own original art, music
+and sounds, made for this project ([how](launcher/MEDIA.md)); none of them comes from the game.
 
 | Widescreen 16:9 | Settings |
 |---|---|
