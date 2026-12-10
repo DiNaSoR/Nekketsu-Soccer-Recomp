@@ -1,7 +1,7 @@
 //! What a seated player runs: the engine's netplay environment, and whether a plan from the room
 //! is one to run at all.
 
-use crate::room::clamp_rules;
+use crate::room::{clamp_rules, rules_in_range};
 use crate::util::MAX_SESSION_ID;
 use crate::wire::WirePlan;
 use crate::{net, LaunchPlan, NetMode, Phase, RoomSnapshot, Rules, Seat, SLOTS};
@@ -43,6 +43,9 @@ pub(crate) fn check(
     }
     if !(2..=MAX_SESSION_ID).contains(&plan.session_id) {
         return Err("a session id the engine cannot use");
+    }
+    if !rules_in_range(&plan.rules) {
+        return Err("rules the engine cannot use");
     }
     if launched.contains(&plan.session_id) {
         return Err(ALREADY_LAUNCHED);
@@ -117,23 +120,30 @@ pub(crate) fn launch_env(rules: &Rules, slot: u8, slots: u8, session_id: u32, bi
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{GROUND_COUNT, MAX_INPUT_DELAY, TEAM_COUNT};
+
+    const MATCH_RULES: Rules =
+        Rules { mode: NetMode::Delay, input_delay: 4, remove_slowdown: false, home_team: 3, away_team: 4, ground: 5 };
 
     fn wire_plan(slot: u8, bind: &str, peer: &str) -> WirePlan {
-        WirePlan {
-            session_id: 123_456,
-            slot,
-            slots: 2,
-            bind: bind.into(),
-            peer: peer.into(),
-            rules: Rules { mode: NetMode::Delay, input_delay: 99, remove_slowdown: false },
-        }
+        WirePlan { session_id: 123_456, slot, slots: 2, bind: bind.into(), peer: peer.into(), rules: MATCH_RULES }
     }
 
     #[test]
     fn environment_in_order() {
         let wire = wire_plan(1, "192.168.1.20:47780", "192.168.1.88:47779");
-        let plan = launch_plan(wire, "192.168.1.20:47780".parse().unwrap(), "192.168.1.88:47779".parse().unwrap());
-        assert_eq!(plan.rules.input_delay, 10, "clamped");
+        let plan = launch_plan(wire.clone(), "192.168.1.20:47780".parse().unwrap(), "192.168.1.88:47779".parse().unwrap());
+        assert_eq!(plan.rules, MATCH_RULES, "the match travels with the plan");
+        // Out of range, as only a broken room would send: clamped.
+        let wild = WirePlan {
+            rules: Rules { input_delay: 99, home_team: 9, away_team: 7, ground: 200, ..MATCH_RULES },
+            ..wire
+        };
+        let plan = launch_plan(wild, "192.168.1.20:47780".parse().unwrap(), "192.168.1.88:47779".parse().unwrap());
+        assert_eq!(
+            (plan.rules.input_delay, plan.rules.home_team, plan.rules.away_team, plan.rules.ground),
+            (MAX_INPUT_DELAY, TEAM_COUNT - 1, TEAM_COUNT - 1, GROUND_COUNT - 1)
+        );
         let env: Vec<(&str, &str)> = plan.env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
         assert_eq!(
             env,
@@ -186,6 +196,17 @@ mod tests {
         // The plan itself.
         assert_eq!(verdict(&WirePlan { slots: 3, ..good.clone() }, AWAY_READY, true, &[]), Err("not a match of two players"));
         assert_eq!(verdict(&WirePlan { slot: 2, ..good.clone() }, AWAY_READY, true, &[]), Err("not a match of two players"));
+        for rules in [
+            Rules { input_delay: MAX_INPUT_DELAY + 1, ..MATCH_RULES },
+            Rules { home_team: TEAM_COUNT, ..MATCH_RULES },
+            Rules { away_team: u8::MAX, ..MATCH_RULES },
+            Rules { ground: GROUND_COUNT, ..MATCH_RULES },
+        ] {
+            let plan = WirePlan { rules: rules.clone(), ..good.clone() };
+            assert_eq!(verdict(&plan, AWAY_READY, true, &[]), Err("rules the engine cannot use"), "{rules:?}");
+        }
+        let edge = Rules { input_delay: MAX_INPUT_DELAY, home_team: TEAM_COUNT - 1, away_team: 0, ground: GROUND_COUNT - 1, ..MATCH_RULES };
+        assert_eq!(verdict(&WirePlan { rules: edge, ..good.clone() }, AWAY_READY, true, &[]), Ok(()));
         for session_id in [0, 1, MAX_SESSION_ID + 1, u32::MAX] {
             let plan = WirePlan { session_id, ..good.clone() };
             assert_eq!(verdict(&plan, AWAY_READY, true, &[]), Err("a session id the engine cannot use"), "{session_id}");

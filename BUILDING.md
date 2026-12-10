@@ -44,6 +44,8 @@ name, and a package built from this source compiles it once more on its first st
 ```powershell
 .\tools\netplay_loopback.ps1 -Rom C:\path\to\your-copy.nes          # two engines on this PC: the same game, frame by frame?
 .\tools\netplay_loopback.ps1 -Rom C:\path\to\your-copy.nes -LatencyMs 40 -JitterMs 10 -LossPct 2
+.\tools\netplay_loopback.ps1 -Rom C:\path\to\your-copy.nes -Match 1,3,4 -FullTime   # straight to kick-off, to full time
+.\tools\netplay_loopback.ps1 -Rom C:\path\to\your-copy.nes -Match 0,1,0/0,1,2       # different matches must be refused
 .\build\Nekketsu-Soccer-Recomp.exe --netplay-selftest               # the same, through the launcher's own rooms
 cargo test --manifest-path launcher\lobby\Cargo.toml                # the rooms
 ```
@@ -62,6 +64,7 @@ of `nes_game.exe` is another one.
 | `src/overlay.c` | frame rate and timing over the picture (F3) |
 | `src/native.c` | loads the game as compiled on the player's computer |
 | `src/online.c` | online matches: what both computers must share, leaving a match |
+| `src/match.c` | `--match`: a practice match straight from power-on, the game's own menus played unseen with the room's teams and pitch; online, the end of the session at full time |
 | `launcher/app` | the program people open (Tauri, Rust): choosing their copy, settings, controls, online rooms, compiling in the background; `ui/` is its window |
 | `launcher/lobby` | online rooms on the network: finding them, seats, chat, and how a match starts |
 | `src/launcher.c`, `src/settings.*` | the Classic launcher: the same without online rooms, for a PC whose WebView2 is missing |

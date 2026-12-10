@@ -225,7 +225,7 @@ fn a_whole_match_over_loopback() {
     assert_eq!(room.chat.iter().find(|l| l.text.starts_with("xxx")).unwrap().text.len(), MAX_CHAT_CHARS);
 
     // The host's commands, from a guest, do nothing.
-    ryu.session.set_rules(Rules { mode: NetMode::Delay, input_delay: 9, remove_slowdown: false });
+    ryu.session.set_rules(Rules { mode: NetMode::Delay, input_delay: 9, remove_slowdown: false, ..Rules::default() });
     ryu.session.kick(ken2_id);
     ryu.session.kickoff();
     ryu.session.chat("did that work?");
@@ -233,11 +233,11 @@ fn a_whole_match_over_loopback() {
     assert_eq!((room.rules.clone(), room.members.len(), room.phase), (Rules::default(), 3, Phase::Lobby));
 
     // The host's rules, clamped.
-    ken.session.set_rules(Rules { mode: NetMode::Delay, input_delay: 42, remove_slowdown: false });
+    ken.session.set_rules(Rules { mode: NetMode::Delay, input_delay: 42, remove_slowdown: false, ..Rules::default() });
     let room = ryu.room("the new rules", |r| r.rules.mode == NetMode::Delay);
     assert_eq!(room.rules.input_delay, MAX_INPUT_DELAY);
     assert_eq!(last_line(&room), "The host changed the rules: delay, input delay 10 frames, console slowdown.");
-    let rules = Rules { mode: NetMode::Rollback, input_delay: 3, remove_slowdown: true };
+    let rules = Rules { mode: NetMode::Rollback, input_delay: 3, remove_slowdown: true, ..Rules::default() };
     ken.session.set_rules(rules.clone());
     ken2.room("the match's rules", |r| r.rules == rules);
 
@@ -904,3 +904,56 @@ fn a_beacon_flood_does_not_flood_the_launcher() {
     assert!(received.len() <= 4, "{} lists", received.len());
     assert!(received.iter().all(|list| list.len() <= discovery::MAX_ROOMS));
 }
+
+#[test]
+fn the_players_pick_the_match_and_the_plans_carry_it() {
+    let server = local_room(config("Derby"), Timing { countdown_step: Duration::from_millis(100), ..quick() });
+    let target = server.local_addr().to_string();
+    let mut ken = Probe::host(&server, "Ken");
+    let mut ryu = Probe::join(&target, "Ryu");
+    let mut chun = Probe::join(&target, "Chun");
+    let both_ready = |r: &RoomSnapshot| r.members.iter().filter(|m| m.ready).count() == 2;
+    ryu.session.set_seat(Seat::Home);
+    chun.session.set_seat(Seat::Away);
+    ryu.session.set_ready(true);
+    chun.session.set_ready(true);
+    ken.room("both ready", both_ready);
+
+    // Each seated player picks a team; the host, on the bench, cannot.
+    ryu.session.set_team(2);
+    chun.session.set_team(4);
+    let room = ken.room("both teams", |r| (r.rules.home_team, r.rules.away_team) == (2, 4));
+    assert!(room.members.iter().all(|m| !m.ready), "a new match clears Ready");
+    assert!(has_line(&room, "Ryu picked 死愚魔高校 for Home.") && has_line(&room, "Chun picked 服部学園 for Away."));
+    ken.session.set_team(0);
+    ken.session.chat("my pick?");
+    let room = ken.room("Ken's question", |r| has_line(r, "my pick?"));
+    assert_eq!((room.rules.home_team, room.rules.away_team), (2, 4));
+
+    // The host picks the pitch; ready again, and both plans carry the match.
+    ken.session.set_rules(Rules { ground: 3, ..room.rules.clone() });
+    ken.room("the pitch", |r| r.rules.ground == 3);
+    ryu.session.set_ready(true);
+    chun.session.set_ready(true);
+    ken.room("ready again", both_ready);
+    ken.session.kickoff();
+    let (_, home) = ryu.launch();
+    let (_, away) = chun.launch();
+    for plan in [&home, &away] {
+        assert_eq!((plan.rules.home_team, plan.rules.away_team, plan.rules.ground), (2, 4, 3));
+        let keys: Vec<&str> = plan.env.iter().map(|(key, _)| key.as_str()).collect();
+        assert_eq!(keys, PLAN_ENV_KEYS, "the environment itself is unchanged");
+    }
+}
+
+const PLAN_ENV_KEYS: [&str; 9] = [
+    "NES_NETPLAY",
+    "NES_NET_MODE",
+    "NES_NET_DELAY",
+    "NES_NET_SLOTS",
+    "NES_NET_SLOT",
+    "NES_NET_SESSION_ID",
+    "NES_NET_BIND",
+    "NES_NET_PEER",
+    "NES_NET_EXIT_ON_RETURN",
+];

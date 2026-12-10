@@ -9,17 +9,20 @@
  *   #settings   #controls   #browse      those screens directly
  *   #room-host  your own room, a friend at Away who is ready
  *   #room-guest someone else's room, you at Away
+ *   #room-teams your own room with other schools and pitch chosen (Shiguma vs Hattori)
  *   #countdown  a kick-off counting down      #playing  a match in progress
+ *   #full-time  watching from the bench as a match ends: the result line comes back to the room
  *
  * In a room, chat "/close" (the host closes the room) or "/kick" (you are sent off) tries those paths. From the console,
  * __NSR_MOCK__.emit(event, payload) sends any event, .status(patch) changes the status, .engineWrites(patch) changes
- * the stored settings as the engine would, and .calls lists the commands invoked.
+ * the stored settings as the engine would, .changeMatch({ homeTeam, awayTeam, ground }) changes the room's match as
+ * someone else would, and .calls lists the commands invoked.
  */
 (function () {
   'use strict';
   if (window.__TAURI__) return;
 
-  const SCENARIOS = ['first-run', 'home', 'settings', 'controls', 'browse', 'room-host', 'room-guest', 'countdown', 'playing'];
+  const SCENARIOS = ['first-run', 'home', 'settings', 'controls', 'browse', 'room-host', 'room-guest', 'room-teams', 'countdown', 'playing', 'full-time'];
   const scenario = SCENARIOS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   window.addEventListener('hashchange', () => location.reload());
   /* What app.js may read in a preview: where to start, and what a real session would have told it before. */
@@ -53,6 +56,10 @@
   /* ---------- settings ---------- */
 
   const ACTIONS = ['up', 'down', 'left', 'right', 'a', 'b', 'start', 'select'];
+  const MATCH = window.NSR_MATCH || { TEAMS: [], GROUNDS: [] };
+  const TEAM_COUNT = 5, GROUND_COUNT = 6;
+  const teamName = (i) => (MATCH.TEAMS[i] ? MATCH.TEAMS[i].name : 'Team ' + (i + 1));
+  const groundName = (i) => (MATCH.GROUNDS[i] ? MATCH.GROUNDS[i].name : 'Pitch ' + (i + 1));
   const KEYS1 = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', a: 'Z', b: 'X', start: 'Return', select: '\\' };
   const PAD = { up: 'dpup', down: 'dpdown', left: 'dpleft', right: 'dpright', a: 'a', b: 'x', start: 'start', select: 'back' };
   const NONE = Object.fromEntries(ACTIONS.map((a) => [a, 'None']));
@@ -68,12 +75,13 @@
     ],
   });
 
-  let settings = Object.assign(usual(), { netplay: { name: 'Player', lobbyPort: 47778, gamePort: 47779, mode: 'rollback', delay: 2 } });
+  let settings = Object.assign(usual(), { netplay: { name: 'Player', lobbyPort: 47778, gamePort: 47779, mode: 'rollback', delay: 2, team: 0 } });
   if (scenario !== 'first-run') {
     settings.screen = 'wide';
     settings.smoothMotion = true;
     settings.volume = 80;
     settings.netplay.name = 'Daichi';
+    settings.netplay.team = 2;
   }
 
   function normalize(s) {
@@ -93,6 +101,7 @@
     n.netplay.name = n.netplay.name.trim().slice(0, 16) || 'Player';
     n.netplay.delay = Math.max(0, Math.min(10, Math.round(Number(n.netplay.delay) || 0)));
     need(['rollback', 'delay'].includes(n.netplay.mode), 'save_settings: bad netplay.mode');
+    need(Number.isInteger(n.netplay.team) && n.netplay.team >= 0 && n.netplay.team < TEAM_COUNT, 'save_settings: netplay.team must be 0..' + (TEAM_COUNT - 1));
     return n;
   }
 
@@ -239,7 +248,8 @@
     roomStart = Date.now() - (o.age || 0);
     room = {
       roomName: o.roomName, roomCode: o.roomCode, you: ME, hostId: o.hostId, members: o.members,
-      rules: { mode: 'rollback', inputDelay: 2, removeSlowdown: true }, chat: [], phase: 'lobby', countdown: null, build: BUILD, matchesPlayed: o.played || 0,
+      rules: Object.assign({ mode: 'rollback', inputDelay: 2, removeSlowdown: true, homeTeam: 0, awayTeam: 1, ground: 0 }, o.rules),
+      chat: [], phase: 'lobby', countdown: null, build: BUILD, matchesPlayed: o.played || 0,
     };
     pinging = setInterval(() => {
       if (!room) return;
@@ -247,6 +257,27 @@
       push();
     }, 2500);
   }
+
+  /* Contract section 6: a change of either team or of the ground clears both seated players' Ready. The pretend
+   * players get ready again after a moment. */
+  function changeMatch(patch) {
+    const r = room.rules, before = [r.homeTeam, r.awayTeam, r.ground].join();
+    Object.assign(r, patch);
+    if ([r.homeTeam, r.awayTeam, r.ground].join() === before) return false;
+    for (const m of room.members) {
+      if (m.seat === 'bench' || !m.ready) continue;
+      m.ready = false;
+      if (m.id !== ME)
+        after(2600, () => {
+          if (!room || room.phase !== 'lobby' || m.seat === 'bench' || !member(m.id)) return;
+          m.ready = true;
+          push();
+        });
+    }
+    return true;
+  }
+
+  const matchLine = () => teamName(room.rules.homeTeam) + ' vs ' + teamName(room.rules.awayTeam) + ' on ' + groundName(room.rules.ground);
 
   function close() {
     roomTimers.forEach(clearTimeout);
@@ -259,7 +290,7 @@
   const pinged = (ms) => ({ pingMs: ms, base: ms });
 
   function hostScenario(o) {
-    open({ roomName: settings.netplay.name + "'s room", roomCode: 'KQ7J-3MWD', hostId: ME, age: 192000, played: 1, members: [
+    open({ roomName: settings.netplay.name + "'s room", roomCode: 'KQ7J-3MWD', hostId: ME, age: 192000, played: 1, rules: o.rules, members: [
       person(ME, settings.netplay.name, 'home', { isHost: true, ready: !!o.ready }),
       person(2, 'Kenji', 'away', Object.assign({ ready: true }, pinged(14))),
       person(3, 'Aiko', 'bench', pinged(31)),
@@ -271,7 +302,7 @@
       { from: 2, name: 'Kenji', text: 'evening! I\'ll take Away', system: false, atMs: 26000 },
       { from: null, name: '', text: 'Aiko joined.', system: true, atMs: 64000 },
       { from: 3, name: 'Aiko', text: 'watching from the bench, winner plays me', system: false, atMs: 70000 },
-      { from: null, name: '', text: 'Full time. Matches played: 1.', system: true, atMs: 150000 },
+      { from: null, name: '', text: 'Full time: Nekketsu 3 - 1 Shichifuku.', system: true, atMs: 150000 },
       { from: null, name: '', text: 'Marco joined.', system: true, atMs: 171000 },
       { from: 4, name: 'Marco', text: 'gl hf', system: false, atMs: 180000 });
     window.__NSR_MOCK__.hostInfo = { roomCode: room.roomCode, addresses: ['192.168.1.20:47778', '10.0.0.5:47778'], port: 47778 };
@@ -322,7 +353,7 @@
     if (!room) return;
     const slot = slotOfMe();
     if (slot != null) {
-      emit('engine-exited', { code: 0, back: false, online: true });
+      emit('engine-exited', { code: 0, back: true, online: true });
       emit('match', { phase: 'ended', slot, reason });
     }
     room.phase = 'lobby';
@@ -331,8 +362,13 @@
       m.ready = false;
       m.inMatch = false;
     }
-    sys('Full time. Matches played: ' + room.matchesPlayed + '.');
     push();
+    /* The room's own result line follows a moment later, as each engine reports. */
+    const goals = () => [0, 0, 1, 1, 1, 2, 2, 3, 4][Math.floor(Math.random() * 9)];
+    after(300, () => {
+      sys('Full time: ' + teamName(room.rules.homeTeam) + ' ' + goals() + ' - ' + goals() + ' ' + teamName(room.rules.awayTeam) + '.');
+      push();
+    });
   }
 
   function onListen(event) {
@@ -342,15 +378,32 @@
       after(15000, () => fullTime('full time'));
     }
     if (event === 'lobby-room' && scenario === 'countdown' && room && room.phase === 'lobby') after(200, countdown);
+    if (event === 'lobby-room' && scenario === 'full-time' && room && room.phase === 'playing') after(900, () => fullTime('full time'));
   }
 
   if (scenario === 'room-host') hostScenario({});
   if (scenario === 'room-guest') guestScenario();
+  if (scenario === 'room-teams') hostScenario({ rules: { homeTeam: 2, awayTeam: 4, ground: 3 } });
   if (scenario === 'countdown') hostScenario({ ready: true });
   if (scenario === 'playing') {
     hostScenario({ ready: true });
     room.phase = 'playing';
     for (const m of room.members) m.inMatch = m.seat !== 'bench';
+  }
+  if (scenario === 'full-time') {
+    open({ roomName: 'Lunch Break Cup', roomCode: 'KQ7N-2HDA', hostId: 5, age: 420000, played: 2, rules: { homeTeam: 3, awayTeam: 0, ground: 2 }, members: [
+      person(5, 'Aiko', 'home', { isHost: true, ready: true, inMatch: true }),
+      person(6, 'Ren', 'away', Object.assign({ ready: true, inMatch: true }, pinged(19))),
+      person(ME, settings.netplay.name, 'bench', pinged(25)),
+    ] });
+    room.phase = 'playing';
+    room.chat.push(
+      { from: null, name: '', text: 'Aiko opened the room.', system: true, atMs: 0 },
+      { from: null, name: '', text: 'Full time: Ipponzuri 1 - 1 Nekketsu.', system: true, atMs: 160000 },
+      { from: null, name: '', text: settings.netplay.name + ' joined.', system: true, atMs: 300000 },
+      { from: 6, name: 'Ren', text: 'rematch! same teams', system: false, atMs: 330000 },
+      { from: null, name: '', text: 'Aiko kicked off.', system: true, atMs: 360000 });
+    window.__NSR_MOCK__.joinVia = '192.168.1.31:47778';
   }
 
   /* ---------- commands ---------- */
@@ -400,7 +453,8 @@
       push();
       after(1500, () => { room.members.push(person(2, 'Kenji', 'bench', pinged(14))); sys('Kenji joined.'); push(); });
       after(2600, () => { member(2).seat = 'away'; push(); });
-      after(3400, () => { say(2, 'hi! Away is mine'); push(); });
+      after(3000, () => { changeMatch({ awayTeam: 4 }); push(); });
+      after(3400, () => { say(2, 'hi! Away is mine, Hattori as always'); push(); });
       after(5200, () => { member(2).ready = true; push(); });
       after(7000, () => { room.members.push(person(3, 'Aiko', 'bench', pinged(37))); sys('Aiko joined.'); push(); });
       return { roomCode: room.roomCode, addresses: ['192.168.1.20:47778', '10.0.0.5:47778'], port: 47778 };
@@ -453,7 +507,8 @@
       const home = seated('home'), away = seated('away');
       if (a.ready && room.hostId !== ME && home && away && home.ready && away.ready)
         after(1600, () => {
-          if (!room || room.phase !== 'lobby') return;
+          const h = seated('home'), w = seated('away');
+          if (!room || room.phase !== 'lobby' || !h || !w || !h.ready || !w.ready) return;
           sys(member(room.hostId).name + ' kicked off.');
           countdown();
         });
@@ -481,12 +536,28 @@
     },
     lobby_rules: (a) => {
       const r = a.rules;
+      const index = (v, n) => Number.isInteger(v) && v >= 0 && v < n;
       need(r && ['rollback', 'delay'].includes(r.mode), 'lobby_rules: mode must be rollback or delay');
       need(Number.isInteger(r.inputDelay) && r.inputDelay >= 0 && r.inputDelay <= 10, 'lobby_rules: inputDelay must be 0..10');
       need(typeof r.removeSlowdown === 'boolean', 'lobby_rules: removeSlowdown must be true or false');
+      need(index(r.homeTeam, TEAM_COUNT) && index(r.awayTeam, TEAM_COUNT), 'lobby_rules: homeTeam and awayTeam must be 0..' + (TEAM_COUNT - 1));
+      need(index(r.ground, GROUND_COUNT), 'lobby_rules: ground must be 0..' + (GROUND_COUNT - 1));
       need(room && room.hostId === ME, 'Only the host sets the rules.');
-      room.rules = { mode: r.mode, inputDelay: r.inputDelay, removeSlowdown: r.removeSlowdown };
-      sys('Rules: ' + r.mode + ', input delay ' + r.inputDelay + ', slowdown ' + (r.removeSlowdown ? 'removed' : 'as on the console') + '.');
+      need(room.phase === 'lobby', 'The rules change only between matches.');
+      const rules = room.rules;
+      Object.assign(rules, { mode: r.mode, inputDelay: r.inputDelay, removeSlowdown: r.removeSlowdown });
+      if (changeMatch({ homeTeam: r.homeTeam, awayTeam: r.awayTeam, ground: r.ground })) sys('The match is now ' + matchLine() + '. Get ready again.');
+      else sys('Rules: ' + rules.mode + ', input delay ' + rules.inputDelay + ', slowdown ' + (rules.removeSlowdown ? 'removed' : 'as on the console') + '.');
+      push();
+    },
+    lobby_team: (a) => {
+      need(Number.isInteger(a.team) && a.team >= 0 && a.team < TEAM_COUNT, 'lobby_team: team must be 0..' + (TEAM_COUNT - 1));
+      need(room, 'You are not in a room.');
+      const seat = me().seat;
+      need(seat === 'home' || seat === 'away', 'Take Home or Away first: the bench has no team.');
+      need(room.phase === 'lobby', 'Teams change only between matches.');
+      if (changeMatch(seat === 'home' ? { homeTeam: a.team } : { awayTeam: a.team }))
+        sys(settings.netplay.name + ' picked ' + teamName(a.team) + ' for ' + (seat === 'home' ? 'Home' : 'Away') + '.');
       push();
     },
     lobby_kick: (a) => {
@@ -539,6 +610,12 @@
   };
   /* The engine writes config.ini during a game (F11 saves Fullscreen): change the stored settings behind the UI's back. */
   window.__NSR_MOCK__.engineWrites = (patch) => { Object.assign(settings, patch); };
+  /* Someone else changes the match (the host's rules, or the other player's team): Ready clears for both seats. */
+  window.__NSR_MOCK__.changeMatch = (patch) => {
+    if (!room || !changeMatch(patch)) return;
+    sys('The match is now ' + matchLine() + '. Get ready again.');
+    push();
+  };
   window.__NSR_MOCK__.calls = [];
   console.info('[mock] Preview backend, scenario "' + scenario + '". Others: ' + SCENARIOS.map((s) => '#' + s).join(' '));
 })();

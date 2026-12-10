@@ -14,6 +14,12 @@ bool nsr_online(void);                               /* a match is set up (NES_N
 void nsr_online_keys(void);                          /* what both machines must share; before the match starts */
 void nsr_online_frame(void);                         /* each frame: Escape and closing the window end the match for both */
 
+/* match.c: --match, straight to the kick-off of a practice match */
+bool nsr_match(const char *how);                     /* "H,A,G" or "H,A,G,M" */
+const char *nsr_match_text(void);                    /* that, or "none" */
+bool nsr_match_prelude(void);                        /* at power-on: the game's menus, up to the kick-off; false: no --match */
+bool nsr_match_over(void);                           /* after full time, the game is back at its menu */
+
 /* picture.c */
 bool nsr_sprites(const char *how);                   /* "all" or "console" */
 bool nsr_view(const char *how);                      /* "narrow", "wide", "21:9", "32:9" or "fit" */

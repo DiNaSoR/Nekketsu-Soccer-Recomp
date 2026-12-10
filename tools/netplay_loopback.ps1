@@ -7,6 +7,9 @@ netplay_loopback.ps1 - two peers of an online match on this PC, over UDP: do the
     tools\netplay_loopback.ps1 -Rom $rom -View wide,4:3 -Motion smooth,steps -Sprites all,console
     tools\netplay_loopback.ps1 -Rom $rom -Pace steady,console               # the host's pace is the match's
     tools\netplay_loopback.ps1 -Rom $rom -Windowed -LeaveAfter 20 -Leaver 1 -LeaveWith close
+    tools\netplay_loopback.ps1 -Rom $rom -Match 1,3,4                       # straight to that kick-off (contract 6)
+    tools\netplay_loopback.ps1 -Rom $rom -Match 1,3,4,1 -FullTime           # a one-minute match, to its end
+    tools\netplay_loopback.ps1 -Rom $rom -Match 0,1,0/0,1,2                 # not the host's match: refused
 
 Each peer runs from its own copy of the engine's folder (the exe, its DLLs, config.ini, mods\ and game\native-*) in a
 temporary folder, started as the launcher starts an online engine: the player's display options and the room's --pace
@@ -18,6 +21,12 @@ match and through it; NES_NET_MATCH_TICKS (both drain and quit at that tick; not
 (each peer logs the state digest of that tick: NET_TICK_DIGEST ... master=). -LatencyMs, -JitterMs and -LossPct are
 recomp-net's link simulator (RNET_SIM_*), on each peer's receiving side; -Mispredict N is its validation injector on
 peer 1 (NES_RB_FORCE_MISPREDICT: every Nth remote row is guessed wrong, so both peers roll back and replay).
+
+-Match H,A,G[,M]: both peers start with --match (after --pace, as the launcher does): straight to the kick-off of that
+practice match; the seats' buttons then only play (Start would pause it). -FullTime: the peers are not stopped at a tick
+count: both must end the match themselves at full time ("nsr: full time"), after its result. ,M makes it M minutes long.
+-Match X/Y: peer 0 (the host) is started with X, peer 1 with Y; when they differ, the test passes only if peer 1 refuses
+the host's match before the first frame (session key "match") and both quit by themselves, neither having played.
 
 -States: each peer writes the state it ended at into its folder (NES_NET_FINAL_STATE: the engine's save state, then 16
 bytes of the seats' input), to look at with -Keep.
@@ -45,6 +54,8 @@ param(
     [string[]]$Motion = @('steps'),
     [string[]]$Sprites = @('all'),
     [switch]$PadOnly,
+    [string[]]$Match = @(),                              # H,A,G[,M], or peer 0's/peer 1's
+    [switch]$FullTime,
     [switch]$States,
     [string]$Bind = '127.0.0.1',
     [string]$PeerHost = '',
@@ -74,13 +85,23 @@ $Pace = Values 'Pace' $Pace @('steady', 'console')
 $View = Values 'View' $View @('4:3', 'narrow', 'wide', '21:9', '32:9', 'fit')
 $Motion = Values 'Motion' $Motion @('steps', 'smooth')
 $Sprites = Values 'Sprites' $Sprites @('all', 'console')
+$MatchText = $Match -join ','
+$MatchOf = @($MatchText -split '/' | Where-Object { $_ })
+$Refused = $MatchOf.Count -eq 2 -and $MatchOf[0] -ne $MatchOf[1]
 
 # ---- what each seat presses (NES_NET_TEST_INPUT: "tick PAD GAME", held until the next line) -----------------------------
 # Title, practice match (2P), both take a team, no change of places, the plans (1P: Start; 2P: down to EXIT, A), kick-off
 # at about tick 1500; then each runs, dribbles, passes and shoots or tackles on his own beat.
-function Seat-Script([int]$slot, [int]$until) {
+# With --match the match is there from the first tick: only the play.
+function Seat-Script([int]$slot, [int]$until, [bool]$atKickOff) {
     $bit = @{ A = 0x80; B = 0x40; SELECT = 0x20; START = 0x10; UP = 0x08; DOWN = 0x04; LEFT = 0x02; RIGHT = 0x01 }
-    if ($slot -eq 0) {
+    $first = 1520
+    if ($atKickOff) {
+        $steps = @()
+        $first = 30
+        if ($slot -eq 0) { $beat = @(@(0, 'RIGHT'), @(40, 'RIGHT+B'), @(46, 'RIGHT'), @(80, 'UP+RIGHT'), @(110, 'A'), @(116, 'DOWN'), @(150, '')) }
+        else { $beat = @(@(10, 'LEFT'), @(60, 'LEFT+B'), @(66, 'DOWN+LEFT'), @(100, 'A'), @(106, 'UP'), @(140, '')) }
+    } elseif ($slot -eq 0) {
         $steps = @(@(150, 'START'), @(156, ''), @(330, 'DOWN'), @(336, ''), @(350, 'DOWN'), @(356, ''), @(380, 'START'), @(386, ''),
                    @(480, 'A'), @(486, ''), @(840, 'A'), @(846, ''), @(1000, 'START'), @(1006, ''))
         $beat = @(@(0, 'RIGHT'), @(40, 'RIGHT+B'), @(46, 'RIGHT'), @(80, 'UP+RIGHT'), @(110, 'A'), @(116, 'DOWN'), @(150, ''))
@@ -90,7 +111,7 @@ function Seat-Script([int]$slot, [int]$until) {
         $steps += , @(1400, 'A'); $steps += , @(1406, '')
         $beat = @(@(10, 'LEFT'), @(60, 'LEFT+B'), @(66, 'DOWN+LEFT'), @(100, 'A'), @(106, 'UP'), @(140, ''))
     }
-    for ($f = 1520; $f -lt $until; $f += 160) { foreach ($b in $beat) { $steps += , @(($f + $b[0]), $b[1]) } }
+    for ($f = $first; $f -lt $until; $f += 160) { foreach ($b in $beat) { $steps += , @(($f + $b[0]), $b[1]) } }
     $lines = @('# tick pad game')
     foreach ($s in $steps) {
         $pad = 0
@@ -108,12 +129,22 @@ $Rom = (Resolve-Path $Rom).Path
 $from = Split-Path $Exe -Parent
 if (-not $PeerHost) { if ($Bind -eq '0.0.0.0') { $PeerHost = '127.0.0.1' } else { $PeerHost = $Bind } }
 if ($LeaveAfter -gt 0 -and -not $Windowed -and $LeaveWith -ne 'kill') { throw '-LeaveAfter needs -Windowed (a window to close or to give Escape)' }
+if ($MatchOf.Count -gt 2) { throw '-Match: one match for both peers, or peer 0''s/peer 1''s' }
+foreach ($m in $MatchOf) { if ($m -notmatch '^[0-4],[0-4],[0-5](,[1-9])?$') { throw "-Match ${m}: H,A,G[,M]: teams 0-4, ground 0-5, minutes 1-9" } }
+if ($MatchText -and $PadOnly) { throw '-Match plays with the scripted seats: the test pad presses Start, which pauses a match' }
+if ($FullTime -and (-not $MatchText -or $LeaveAfter -gt 0)) { throw '-FullTime needs -Match, and no -LeaveAfter' }
+if ($Refused -and ($FullTime -or $LeaveAfter -gt 0)) { throw 'two different matches are refused before the first frame: no -FullTime, no -LeaveAfter' }
 $killed = $LeaveAfter -gt 0 -and $LeaveWith -eq 'kill'
 if ($ShotTick -le 0) {
-    if ($LeaveAfter -gt 0) { $ShotTick = [Math]::Max(60, [int](($LeaveAfter - 6) * 60)) } else { $ShotTick = $Ticks - 300 }
+    if ($LeaveAfter -gt 0) { $ShotTick = [Math]::Max(60, [int](($LeaveAfter - 6) * 60)) }
+    elseif ($FullTime) { $ShotTick = 1800 }
+    else { $ShotTick = $Ticks - 300 }
 }
 if ($TimeoutSec -le 0) {
-    if ($LeaveAfter -gt 0) { $TimeoutSec = [int]$LeaveAfter + 60 } else { $TimeoutSec = [int]($Ticks / 60) + 90 }
+    if ($LeaveAfter -gt 0) { $TimeoutSec = [int]$LeaveAfter + 60 }
+    elseif ($FullTime) { $TimeoutSec = 900 }
+    elseif ($Refused) { $TimeoutSec = 90 }
+    else { $TimeoutSec = [int]($Ticks / 60) + 90 }
 }
 if (-not $WorkDir) { $WorkDir = Join-Path ([System.IO.Path]::GetTempPath()) ('nsr-netplay-' + [guid]::NewGuid().ToString('N').Substring(0, 8)) }
 if ($Port -eq 0) {
@@ -134,7 +165,11 @@ try {
     $sim = ''
     if ($LatencyMs -or $JitterMs -or $LossPct) { $sim = " link: ${LatencyMs} ms +/-${JitterMs} ms, ${LossPct}% lost on each side" }
     if ($Mispredict) { $sim += " peer 1 mispredicts every $Mispredict remote rows" }
-    Write-Host ("netplay_loopback: {0} D={1} ticks={2} shot={3} session={4} ports {5}:{6},{7}{8}" -f $Mode, $Delay, $Ticks, $ShotTick, $session, $Bind, $Port, ($Port + 1), $sim)
+    $budget = "ticks=$Ticks"
+    if ($FullTime) { $budget = 'ticks=until full time' }
+    elseif ($Refused) { $budget = "matches $($MatchOf[0]) / $($MatchOf[1]): peer 1 must refuse" }
+    elseif ($LeaveAfter -gt 0) { $budget = "peer $Leaver leaves after $LeaveAfter s ($LeaveWith)" }
+    Write-Host ("netplay_loopback: {0} D={1} {2} shot={3} session={4} ports {5}:{6},{7}{8}" -f $Mode, $Delay, $budget, $ShotTick, $session, $Bind, $Port, ($Port + 1), $sim)
     foreach ($slot in 0, 1) {
         $dir = Join-Path $WorkDir "peer$slot"
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -146,6 +181,7 @@ try {
             Copy-Item $native.FullName (Join-Path $dir "game\$($native.Name)") -Recurse
         }
         $opts = @('--view', (Pick $View $slot), '--motion', (Pick $Motion $slot), '--sprites', (Pick $Sprites $slot), '--pace', (Pick $Pace $slot))
+        if ($MatchOf) { $opts += @('--match', (Pick $MatchOf $slot)) }
         $vars = [ordered]@{
             NESRECOMP_REPLAY_RECORD = '0'; NES_NETPLAY = '1'; NES_NET_MODE = $Mode; NES_NET_DELAY = "$Delay"; NES_NET_SLOTS = '2'
             NES_NET_SLOT = "$slot"; NES_NET_SESSION_ID = "$session"; NES_NET_BIND = "${Bind}:$($Port + $slot)"
@@ -153,10 +189,12 @@ try {
             NES_NET_TEST_PAD = "$slot"; NES_NET_SHOT_TICK = "$ShotTick"
         }
         if ($Prediction) { $vars['NES_NET_PREDICTION'] = "$Prediction" }
-        if ($LeaveAfter -le 0) { $vars['NES_NET_MATCH_TICKS'] = "$Ticks" }
+        if ($LeaveAfter -le 0 -and -not $FullTime) { $vars['NES_NET_MATCH_TICKS'] = "$Ticks" }
         if (-not $PadOnly) {
             $seatFile = Join-Path $dir 'seat.txt'
-            Seat-Script $slot ($Ticks + 600) | Set-Content -Encoding ascii $seatFile
+            $until = $Ticks + 600
+            if ($FullTime) { $until = 30000 }
+            Seat-Script $slot $until ([bool]$MatchText) | Set-Content -Encoding ascii $seatFile
             $vars['NES_NET_TEST_INPUT'] = $seatFile
         }
         if ($LatencyMs) { $vars['RNET_SIM_LATENCY_MS'] = "$LatencyMs" }
@@ -229,6 +267,8 @@ try {
         $rows += [pscustomobject]@{
             Slot = $peer.Slot; Exit = $exit; Drained = [bool]($log | Where-Object { $_ -match 'RB quiesced' }); Stopped = [bool]$peer.Stopped
             Gone = [bool]($log | Where-Object { $_ -match 'peer gone' })
+            FullTime = [bool]($log | Where-Object { $_ -match '^nsr: full time' })
+            Refused = [bool]($log | Where-Object { $_ -match 'match refused' })
             Connected = [bool]($log | Where-Object { $_ -match 'boot barrier passed' })
             Digest = $digest; Episodes = (& $value 'episodes'); Resim = (& $value 'resim_ticks'); Desyncs = (& $value 'desyncs')
             Sim = (& $value 'sim'); Forks = @($log | Where-Object { $_ -cmatch ' FORK ' }).Count
@@ -246,29 +286,44 @@ try {
         foreach ($n in $r.Notes) { Write-Host ("  peer {0}: {1}" -f $r.Slot, $n.Trim()) }
     }
     $why = @()
-    foreach ($r in $rows) {
-        if (-not $r.Connected) { $why += "peer $($r.Slot) never started the match" }
-        if ($killed) {
-            # The one stopped cannot drain; the other must see it gone and quit by itself.
-            if ($r.Slot -ne $Leaver -and ($r.Stopped -or -not $r.Gone)) { $why += "peer $($r.Slot) did not notice the other was gone and quit" }
-        } else {
+    if ($Refused) {
+        # Two different matches: peer 1 must refuse the host's before the first frame; neither plays, both quit.
+        foreach ($r in $rows) {
             if ($r.Stopped) { $why += "peer $($r.Slot) did not quit by itself" }
-            if ($r.Exit -ne 0) { $why += "peer $($r.Slot) exited with $($r.Exit)" }
-            if (-not $r.Drained) { $why += "peer $($r.Slot) did not drain the match" }
+            if ($r.Digest -or $r.Sim) { $why += "peer $($r.Slot) played (to tick $($r.Sim))" }
         }
-        if (-not $r.Digest) { $why += "peer $($r.Slot) logged no digest for tick $ShotTick" }
-        if ($r.Forks -or $r.Desyncs) { $why += "peer $($r.Slot) saw the states differ" }
+        if (-not $rows[1].Refused) { $why += 'peer 1 did not refuse the host''s match' }
+    } else {
+        foreach ($r in $rows) {
+            if (-not $r.Connected) { $why += "peer $($r.Slot) never started the match" }
+            if ($killed) {
+                # The one stopped cannot drain; the other must see it gone and quit by itself.
+                if ($r.Slot -ne $Leaver -and ($r.Stopped -or -not $r.Gone)) { $why += "peer $($r.Slot) did not notice the other was gone and quit" }
+            } else {
+                if ($r.Stopped) { $why += "peer $($r.Slot) did not quit by itself" }
+                if ($r.Exit -ne 0) { $why += "peer $($r.Slot) exited with $($r.Exit)" }
+                if (-not $r.Drained) { $why += "peer $($r.Slot) did not drain the match" }
+            }
+            if (-not $r.Digest) { $why += "peer $($r.Slot) logged no digest for tick $ShotTick" }
+            if ($FullTime -and -not $r.FullTime) { $why += "peer $($r.Slot) did not reach full time" }
+            if ($r.Forks -or $r.Desyncs) { $why += "peer $($r.Slot) saw the states differ" }
+        }
+        if ($rows[0].Digest -and $rows[1].Digest -and $rows[0].Digest -ne $rows[1].Digest) { $why += "the digests of tick $ShotTick differ" }
     }
-    if ($rows[0].Digest -and $rows[1].Digest -and $rows[0].Digest -ne $rows[1].Digest) { $why += "the digests of tick $ShotTick differ" }
     if ($why) {
         Write-Host ("FAIL: " + ($why -join '; '))
         $code = 1
+    } elseif ($Refused) {
+        Write-Host ("PASS: peer 1 refused the host's match ({0}, its own {1}) before the first frame; both quit (exit {2} and {3}, {4:N0} s)" -f $MatchOf[0], $MatchOf[1], $rows[0].Exit, $rows[1].Exit, ((Get-Date) - $started).TotalSeconds)
+        $code = 0
     } elseif ($killed) {
         $other = $rows | Where-Object { $_.Slot -ne $Leaver }
         Write-Host ("PASS: peer {0} saw peer {1} gone and quit by itself (exit {2}); tick {3} is {4} on both ({5:N0} s)" -f $other.Slot, $Leaver, $other.Exit, $ShotTick, $rows[0].Digest, ((Get-Date) - $started).TotalSeconds)
         $code = 0
     } else {
-        Write-Host ("PASS: both peers drained the match and quit cleanly; tick {0} is {1} on both ({2:N0} s)" -f $ShotTick, $rows[0].Digest, ((Get-Date) - $started).TotalSeconds)
+        $end = 'drained the match'
+        if ($FullTime) { $end = 'ended the match at full time' }
+        Write-Host ("PASS: both peers {0} and quit cleanly; tick {1} is {2} on both ({3:N0} s)" -f $end, $ShotTick, $rows[0].Digest, ((Get-Date) - $started).TotalSeconds)
         $code = 0
     }
 } finally {

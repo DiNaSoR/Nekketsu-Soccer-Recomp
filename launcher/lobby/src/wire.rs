@@ -50,6 +50,7 @@ impl Hello {
 pub(crate) enum ClientMsg {
     Seat { seat: Seat },
     Ready { ready: bool },
+    Team { team: u8 },
     Chat { text: String },
     Rules { rules: Rules },
     Kick { member: u32 },

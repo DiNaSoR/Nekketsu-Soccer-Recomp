@@ -11,6 +11,7 @@
   <script src="keys.js" defer></script>
   <script src="sound.js" defer></script>
   <script src="stadium.js" defer></script>
+  <script src="match.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body data-screen="boot">
@@ -206,6 +207,13 @@
                 <span class="field-count" id="name-count" aria-hidden="true"></span>
               </div>
               <small class="note" id="name-note">The others see it in the room.</small>
+              <div class="fav">
+                <div class="fav-head">
+                  <span class="fav-l" id="fav-l">Favourite team</span>
+                  <span class="fav-name" id="fav-name" aria-hidden="true"></span>
+                </div>
+                <div class="fav-teams" id="fav-teams" role="radiogroup" aria-labelledby="fav-l"></div>
+              </div>
             </section>
             <section class="panel" aria-labelledby="hostp-h">
               <h2 class="panel-h" id="hostp-h">Host a room</h2>
@@ -243,7 +251,11 @@
           <p class="room-live" id="room-live" hidden></p>
           <div class="pitchline">
             <section class="seat seat--home" id="seat-home" aria-label="Home, player 1"></section>
-            <div class="vs" aria-hidden="true" data-px="VS" data-px-style="vs"></div>
+            <div class="vs-col" id="vs-col">
+              <span class="vs" aria-hidden="true" data-px="VS" data-px-style="vs"></span>
+              <span class="vs-pitch" id="vs-pitch" aria-hidden="true"></span>
+              <small class="vs-pitch-name" id="vs-pitch-name"></small>
+            </div>
             <section class="seat seat--away" id="seat-away" aria-label="Away, player 2"></section>
             <section class="panel bench" id="bench" aria-label="Bench"></section>
           </div>
@@ -255,6 +267,11 @@
           <div class="room-lower">
             <section class="panel rules" id="rules" aria-labelledby="rules-h">
               <h2 class="panel-h" id="rules-h">Rules <span class="tag" id="rules-who"></span></h2>
+              <div class="pitch-row">
+                <span class="pitch-l" id="pitch-l">Pitch</span>
+                <div class="pitches" id="rule-pitch" role="radiogroup" aria-labelledby="pitch-l"></div>
+                <span class="pitch-name" id="pitch-name"></span>
+              </div>
               <div class="rule-row">
                 <div class="seg seg--small" id="rule-mode" role="radiogroup" aria-label="Netcode">
                   <button role="radio" data-mode="rollback">Rollback</button>
@@ -298,6 +315,17 @@
     <div class="count-card">
       <small id="count-k">Kick-off in</small>
       <div class="count-num" id="count-num"></div>
+      <div class="count-match" id="count-match"></div>
+    </div>
+  </div>
+
+  <div class="overlay ov-modal" id="ov-team" hidden role="dialog" aria-modal="true" aria-labelledby="team-h">
+    <div class="modal team-pick">
+      <h2 class="sr" id="team-h">Choose your team</h2>
+      <div class="team-pick-title" aria-hidden="true" data-px="CHOOSE YOUR TEAM" data-px-style="title"></div>
+      <p class="team-pick-sub" id="team-pick-sub"></p>
+      <div class="team-cards" id="team-cards" role="radiogroup" aria-labelledby="team-h"></div>
+      <div class="modal-btns"><button class="btn btn--ghost btn--small" id="team-cancel" type="button">Cancel</button></div>
     </div>
   </div>
 

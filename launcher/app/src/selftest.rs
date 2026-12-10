@@ -1,17 +1,17 @@
-//! `--netplay-selftest [--ticks N]`: a whole lobby match on this computer, as two players would play it on a LAN.
+//! `--netplay-selftest [--ticks N]`: lobby matches on this computer, as two players would play them on a LAN.
 //!
 //! A room is opened on 127.0.0.1 only (not announced, so no firewall question) and the host joins it as Home; a
-//! second member connects over 127.0.0.1 as Away;
-//! both take their seats, get ready, and the host kicks off. Each LaunchPlan then starts the engine the way
-//! tools/netplay_loopback.ps1 starts a peer: from a folder of its own (the engine, its DLLs, config.ini, mods\ and
-//! game\native-*), with the plan's environment, no picture or sound (SDL's dummy drivers), scripted pads
-//! (NES_NET_TEST_PAD, and NES_NET_TEST_INPUT: both seats into a two-player practice match and through it) and a match
-//! of N ticks (NES_NET_MATCH_TICKS: both drain and quit there). Each peer logs the digest of the state it confirmed
-//! at tick N-300 (NES_NET_SHOT_TICK, NET_TICK_DIGEST ... master=). A pass: both connected, drained the match and
-//! quit with 0, no fork or desync, and the same digest.
+//! second member connects over 127.0.0.1 as Away; both take their seats, get ready, and the host kicks off. Each
+//! LaunchPlan then starts the engine the way tools/netplay_loopback.ps1 starts a peer: from a folder of its own (the
+//! engine, its DLLs, config.ini, mods\ and game\native-*), with the plan's environment and `--match` (the engine goes
+//! straight to that kick-off), no picture or sound (SDL's dummy drivers), scripted pads (NES_NET_TEST_PAD, and
+//! NES_NET_TEST_INPUT: both seats play) and N ticks (NES_NET_MATCH_TICKS: both drain and quit there). Each peer logs
+//! the digest of the state it confirmed at tick N-300 (NES_NET_SHOT_TICK, NET_TICK_DIGEST ... master=). Two matches
+//! are played in the room: `--match 0,1,0`, then a mirror match on another pitch. A pass: for both, both peers
+//! connected, drained the match and quit with 0, no fork or desync, and the same digest.
 use crate::engine::{self, Engine, Kind};
 use crate::{rom, settings, win};
-use nsr_lobby::{LaunchPlan, LobbyEvent, RoomSnapshot, Seat, Server, ServerConfig, Session};
+use nsr_lobby::{LaunchPlan, LobbyEvent, RoomSnapshot, Rules, Seat, Server, ServerConfig, Session};
 use std::fs;
 use std::net::{Ipv4Addr, UdpSocket};
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -25,6 +25,8 @@ pub const MIN_TICKS: u32 = 300;
 pub const MAX_TICKS: u32 = 216_000;
 /// The confirmed tick that is compared, this many before the match's end.
 const SHOT_BEFORE_END: u32 = 300;
+/// The matches played in the room (home team, away team, pitch): the usual one, then a mirror match on the last pitch.
+const MATCHES: [(u8, u8, u8); 2] = [(0, 1, 0), (4, 4, 5)];
 
 struct Peer {
     name: &'static str,
@@ -108,17 +110,15 @@ fn mentions(file: &Path, what: &[u8]) -> bool {
     fs::read(file).is_ok_and(|bytes| bytes.windows(what.len()).any(|w| w == what))
 }
 
-/// What each seat presses (NES_NET_TEST_INPUT: "tick PAD GAME", held until the next line), as
-/// tools/netplay_loopback.ps1 scripts it: the title, a two-player practice match, both take a team, no change of
-/// places, the plans, kick-off at about tick 1500; then each runs, dribbles, passes and shoots or tackles on its own
-/// beat until `until`. The engine takes at most 4096 lines, every tick after the one before.
+/// What each seat presses (NES_NET_TEST_INPUT: "tick PAD GAME", held until the next line). With `--match` the session
+/// starts at the kick-off, so there are no menus to go through: from tick 60 each seat runs, dribbles, passes and
+/// shoots or tackles on its own beat (the beats of tools/netplay_loopback.ps1) until `until`, never pressing Start or
+/// Select. The engine takes at most 4096 lines, every tick after the one before.
 pub fn seat_script(slot: u8, until: u32) -> String {
     fn pad(names: &str) -> u8 {
         let bit = |name: &str| match name {
             "A" => 0x80,
             "B" => 0x40,
-            "SELECT" => 0x20,
-            "START" => 0x10,
             "UP" => 0x08,
             "DOWN" => 0x04,
             "LEFT" => 0x02,
@@ -127,21 +127,13 @@ pub fn seat_script(slot: u8, until: u32) -> String {
         };
         names.split('+').fold(0, |pad, name| pad | bit(name))
     }
-    type Steps<'a> = Vec<(u32, &'a str)>;
-    let (mut steps, beat): (Steps, &[(u32, &str)]) = if slot == 0 {
-        (
-            vec![(150, "START"), (156, ""), (330, "DOWN"), (336, ""), (350, "DOWN"), (356, ""), (380, "START"), (386, ""), (480, "A"), (486, ""), (840, "A"), (846, ""), (1000, "START"), (1006, "")],
-            &[(0, "RIGHT"), (40, "RIGHT+B"), (46, "RIGHT"), (80, "UP+RIGHT"), (110, "A"), (116, "DOWN"), (150, "")],
-        )
+    let beat: &[(u32, &str)] = if slot == 0 {
+        &[(0, "RIGHT"), (40, "RIGHT+B"), (46, "RIGHT"), (80, "UP+RIGHT"), (110, "A"), (116, "DOWN"), (150, "")]
     } else {
-        let mut steps = vec![(500, "DOWN"), (506, ""), (520, "A"), (526, "")];
-        for t in (1260..=1360).step_by(20) {
-            steps.extend([(t, "DOWN"), (t + 6, "")]);
-        }
-        steps.extend([(1400, "A"), (1406, "")]);
-        (steps, &[(10, "LEFT"), (60, "LEFT+B"), (66, "DOWN+LEFT"), (100, "A"), (106, "UP"), (140, "")])
+        &[(10, "LEFT"), (60, "LEFT+B"), (66, "DOWN+LEFT"), (100, "A"), (106, "UP"), (140, "")]
     };
-    let mut from = 1520;
+    let mut steps = Vec::new();
+    let mut from = 60;
     while from < until && steps.len() + beat.len() < 4000 {
         steps.extend(beat.iter().map(|&(t, names)| (from + t, names)));
         from += 160;
@@ -241,7 +233,7 @@ fn run_engines(root: &Path, engine: &Engine, settings: &settings::Settings, plan
                 ]
                 .map(|(k, v)| (k.to_string(), v)),
             );
-            let args = engine::online_args(settings, &cartridge, plan.rules.remove_slowdown);
+            let args = engine::online_args(settings, &cartridge, &plan.rules);
             println!("engine   peer {}: {} -> {}", plan.slot, args[1..].join(" "), log.display());
             children.push(engine::start(&exe, &args, &dir, &env, Some(&log)).map_err(|e| format!("the engine did not start: {e}"))?);
             logs.push(log);
@@ -354,9 +346,17 @@ fn test(root: &Path, ticks: u32) -> Result<String, String> {
     }
     let build = engine::build_id(&engine.exe).map_err(|e| format!("{}: {e}", engine.exe.display()))?;
     let netplay = mentions(&engine.exe, b"NES_NETPLAY");
-    println!("engine   {} ({}), build {build}{}", engine.exe.display(), engine.kind_name(), if netplay { "" } else { ", WITHOUT netplay" });
+    let direct = mentions(&engine.exe, b"--match");
+    println!(
+        "engine   {} ({}), build {build}{}{}",
+        engine.exe.display(),
+        engine.kind_name(),
+        if netplay { "" } else { ", WITHOUT netplay" },
+        if direct { "" } else { ", WITHOUT --match" }
+    );
     let settings = settings::Files::new(root, engine.config()).load();
-    let rules = crate::lobby::rules_of(&settings);
+    let base = crate::lobby::rules_of(&settings);
+    let rules_for = |(home_team, away_team, ground): (u8, u8, u8)| Rules { home_team, away_team, ground, ..base.clone() };
     let game_port = free_ports()?;
     let config = ServerConfig {
         room_name: "Self-test".into(),
@@ -364,7 +364,7 @@ fn test(root: &Path, ticks: u32) -> Result<String, String> {
         lobby_port: 0,
         game_port,
         build: build.clone(),
-        rules: rules.clone(),
+        rules: rules_for(MATCHES[0]),
         advertise: false,
     };
     let server = Server::start_on(config, Ipv4Addr::LOCALHOST).map_err(|e| format!("the room did not open: {e}"))?;
@@ -372,9 +372,9 @@ fn test(root: &Path, ticks: u32) -> Result<String, String> {
     println!(
         "lobby    room on 127.0.0.1:{port}, engines on UDP {game_port} and {}; rules: {:?}, input delay {}, {}",
         game_port + 1,
-        rules.mode,
-        rules.input_delay,
-        if rules.remove_slowdown { "steady pace" } else { "console pace" }
+        base.mode,
+        base.input_delay,
+        if base.remove_slowdown { "steady pace" } else { "console pace" }
     );
     let (tx, rx) = channel();
     let mut home = Peer::new("Home", server.host_session("Home", tx).map_err(|e| format!("the host could not join: {e}"))?, rx);
@@ -388,44 +388,68 @@ fn test(root: &Path, ticks: u32) -> Result<String, String> {
         until(&mut home, &mut away, "the seats", 10, |h, a| {
             h.seat_of(h.me()).is_some_and(|(s, _)| s == Seat::Home) && h.seat_of(a.me()).is_some_and(|(s, _)| s == Seat::Away)
         })?;
-        home.session.set_ready(true);
-        away.session.set_ready(true);
-        until(&mut home, &mut away, "both ready", 10, |h, a| h.seat_of(h.me()).is_some_and(|(_, r)| r) && h.seat_of(a.me()).is_some_and(|(_, r)| r))?;
-        println!("lobby    Home and Away seated and ready; kickoff");
-        home.session.kickoff();
-        until(&mut home, &mut away, "launch plans", 20, |h, a| h.plan.is_some() && a.plan.is_some())?;
-        let plans = [home.plan.as_ref().unwrap(), away.plan.as_ref().unwrap()];
-        for plan in plans {
-            println!("plan     {}", plan_line(plan));
-        }
-        if plans[0].slot == plans[1].slot || plans[0].session_id != plans[1].session_id {
-            return Err("the two launch plans do not make one match (same slot, or different sessions)".to_string());
-        }
-        for plan in plans {
-            crate::lobby::check_plan(plan).map_err(|odd| format!("the launcher would refuse the plan of slot {}: {odd}", plan.slot))?;
-        }
-        if !netplay {
-            return Err(format!("the lobby works, but {} was built without netplay: it ignores NES_NETPLAY", engine.exe.display()));
-        }
-        println!("engines  {ticks} ticks, digest of tick {}", ticks - SHOT_BEFORE_END);
-        let run = run_engines(root, &engine, &settings, &plans, ticks)?;
-        let outcomes: Vec<String> = run
-            .logs
-            .iter()
-            .zip(&run.codes)
-            .map(|(l, c)| engine::outcome(c.unwrap_or(1), &String::from_utf8_lossy(&fs::read(l).unwrap_or_default())))
-            .collect();
-        home.session.match_over(&outcomes[0]);
-        away.session.match_over(&outcomes[1]);
-        let over = until(&mut home, &mut away, "the room back after the match", 10, |h, _| {
-            h.room.as_ref().is_some_and(|r| r.phase == nsr_lobby::Phase::Lobby && r.matches_played >= 1)
-        });
-        if let (Ok(()), Some(room)) = (&over, &home.room) {
-            if let Some(line) = room.chat.iter().rev().find(|c| c.system) {
+        let mut last_session = None;
+        let mut played = Vec::new();
+        for (n, &matchup) in MATCHES.iter().enumerate() {
+            let label = format!("match {} (--match {},{},{})", n + 1, matchup.0, matchup.1, matchup.2);
+            let set = |r: &RoomSnapshot| (r.rules.home_team, r.rules.away_team, r.rules.ground) == matchup;
+            if n > 0 {
+                home.session.set_rules(rules_for(matchup));
+            }
+            (home.plan, away.plan) = (None, None);
+            until(&mut home, &mut away, "the teams and pitch of the match", 10, |h, a| h.room.as_ref().is_some_and(set) && a.room.as_ref().is_some_and(set))?;
+            home.session.set_ready(true);
+            away.session.set_ready(true);
+            until(&mut home, &mut away, "both ready", 10, |h, a| {
+                h.room.as_ref().is_some_and(set) && h.seat_of(h.me()).is_some_and(|(_, r)| r) && h.seat_of(a.me()).is_some_and(|(_, r)| r)
+            })?;
+            println!("lobby    {label}: Home and Away seated and ready; kickoff");
+            home.session.kickoff();
+            until(&mut home, &mut away, "launch plans", 20, |h, a| h.plan.is_some() && a.plan.is_some())?;
+            let plans = [home.plan.as_ref().unwrap(), away.plan.as_ref().unwrap()];
+            for plan in plans {
+                println!("plan     {}", plan_line(plan));
+            }
+            if plans[0].slot == plans[1].slot || plans[0].session_id != plans[1].session_id {
+                return Err(format!("{label}: the two launch plans do not make one match (same slot, or different sessions)"));
+            }
+            if last_session == Some(plans[0].session_id) {
+                return Err(format!("{label}: the room gave it the session id of the match before"));
+            }
+            last_session = Some(plans[0].session_id);
+            for plan in plans {
+                crate::lobby::check_plan(plan).map_err(|odd| format!("{label}: the launcher would refuse the plan of slot {}: {odd}", plan.slot))?;
+                if (plan.rules.home_team, plan.rules.away_team, plan.rules.ground) != matchup {
+                    return Err(format!("{label}: the plan of slot {} has other teams or another pitch: {:?}", plan.slot, plan.rules));
+                }
+            }
+            if !netplay {
+                return Err(format!("the lobby works, but {} was built without netplay: it ignores NES_NETPLAY", engine.exe.display()));
+            }
+            if !direct {
+                return Err(format!("the lobby works, but {} does not know --match yet (contract §6)", engine.exe.display()));
+            }
+            println!("engines  {label}: {ticks} ticks, digest of tick {}", ticks - SHOT_BEFORE_END);
+            let run = run_engines(root, &engine, &settings, &plans, ticks)?;
+            let outcomes: Vec<String> = run
+                .logs
+                .iter()
+                .zip(&run.codes)
+                .map(|(l, c)| engine::outcome(c.unwrap_or(1), &String::from_utf8_lossy(&fs::read(l).unwrap_or_default())))
+                .collect();
+            home.session.match_over(&outcomes[0]);
+            away.session.match_over(&outcomes[1]);
+            let result = verdict(&run, ticks).map_err(|why| format!("{label}: {why}"))?;
+            until(&mut home, &mut away, "the room back after the match", 10, |h, _| {
+                h.room.as_ref().is_some_and(|r| r.phase == nsr_lobby::Phase::Lobby && r.matches_played as usize > n)
+            })?;
+            if let Some(line) = home.room.as_ref().and_then(|room| room.chat.iter().rev().find(|c| c.system)) {
                 println!("lobby    {}", line.text);
             }
+            println!("ok       {label}: {result}");
+            played.push(format!("{},{},{}", matchup.0, matchup.1, matchup.2));
         }
-        verdict(&run, ticks)
+        Ok(format!("{} matches ({}): both peers of each drained it and quit cleanly with the same digest", played.len(), played.join(" then ")))
     })();
     away.session.leave();
     home.session.leave();
@@ -435,7 +459,7 @@ fn test(root: &Path, ticks: u32) -> Result<String, String> {
 
 /// Prints the run and PASS or FAIL; the exit code is 0 for a pass.
 pub fn run(root: &Path, ticks: u32) -> i32 {
-    println!("netplay self-test in {}, a match of {ticks} ticks", root.display());
+    println!("netplay self-test in {}, {} matches of {ticks} ticks", root.display(), MATCHES.len());
     let outcome = catch_unwind(AssertUnwindSafe(|| test(root, ticks))).unwrap_or_else(|panic| {
         let why = panic.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| panic.downcast_ref::<String>().cloned()).unwrap_or_default();
         Err(format!("the lobby failed: {why}"))
@@ -457,17 +481,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn seat_scripts_as_netplay_loopback() {
+    fn seat_scripts_play_from_the_kick_off() {
         let home = seat_script(0, 2700 + 600);
         let away = seat_script(1, 2700 + 600);
         let lines = |s: &str| s.lines().skip(1).map(str::to_string).collect::<Vec<_>>();
-        assert_eq!(&lines(&home)[..4], ["150 10 0", "156 00 0", "330 04 0", "336 00 0"]);
-        assert_eq!(&lines(&home)[14..21], ["1520 01 0", "1560 41 0", "1566 01 0", "1600 09 0", "1630 80 0", "1636 04 0", "1670 00 0"]);
-        assert_eq!(&lines(&away)[..6], ["500 04 0", "506 00 0", "520 80 0", "526 00 0", "1260 04 0", "1266 00 0"]);
-        assert_eq!(&lines(&away)[16..21], ["1400 80 0", "1406 00 0", "1530 02 0", "1580 42 0", "1586 06 0"]);
+        assert_eq!(&lines(&home)[..8], ["60 01 0", "100 41 0", "106 01 0", "140 09 0", "170 80 0", "176 04 0", "210 00 0", "220 01 0"]);
+        assert_eq!(&lines(&away)[..7], ["70 02 0", "120 42 0", "126 06 0", "160 80 0", "166 08 0", "200 00 0", "230 02 0"]);
         for script in [&home, &away] {
             let ticks: Vec<u32> = lines(script).iter().map(|l| l.split(' ').next().unwrap().parse().unwrap()).collect();
             assert!(ticks.windows(2).all(|w| w[0] < w[1]) && ticks.len() < 4096);
+            // Start (0x10) or Select (0x20) would pause the match or change it.
+            assert!(lines(script).iter().all(|l| u8::from_str_radix(l.split(' ').nth(1).unwrap(), 16).unwrap() & 0x30 == 0));
         }
         assert!(seat_script(0, MAX_TICKS + 600).lines().count() < 4096);
     }

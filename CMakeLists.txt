@@ -28,7 +28,8 @@ set(NESRECOMP_GAME_VERSION "1.0")
 nesrecomp_add_cycle_game(nes_game ROM "${NESRECOMP_ROM}"
     GAME_CONFIG "${CMAKE_CURRENT_LIST_DIR}/game.toml" SEED_FILE "${CMAKE_CURRENT_LIST_DIR}/cycle_seeds.txt"
     RECOMPILER "${NESRECOMP_HOST_COMPILER}"
-    HOST_EXTRAS "${src}/game.c" "${src}/picture.c" "${src}/pitch.c" "${src}/pace.c" "${src}/overlay.c" "${src}/online.c")
+    HOST_EXTRAS "${src}/game.c" "${src}/picture.c" "${src}/pitch.c" "${src}/pace.c" "${src}/overlay.c" "${src}/online.c"
+        "${src}/match.c")
 
 # The program holds no code of the game: the generated sources are left out, and only what is needed to find and
 # check the player's own cartridge and its compiled code is kept (tools/facts.py).

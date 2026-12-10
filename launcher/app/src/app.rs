@@ -422,6 +422,11 @@ async fn lobby_rules(shared: Shd<'_>, rules: nsr_lobby::Rules) -> Result<(), Str
 }
 
 #[tauri::command]
+async fn lobby_team(shared: Shd<'_>, team: u8) -> Result<(), String> {
+    lobby::team(&shared, team)
+}
+
+#[tauri::command]
 async fn lobby_kick(shared: Shd<'_>, member: u32) -> Result<(), String> {
     lobby::kick(&shared, member)
 }
@@ -492,6 +497,7 @@ pub fn run(root: PathBuf, file: Option<OsString>) -> i32 {
             lobby_ready,
             lobby_chat,
             lobby_rules,
+            lobby_team,
             lobby_kick,
             lobby_kickoff,
             open_folder,

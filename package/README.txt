@@ -40,8 +40,9 @@ Online
 Two players, each with this program and their own copy of the game, can play each other over a network.
 1. One opens ONLINE and hosts a room. The room shows a short code and its addresses.
 2. On the same network the room appears in the other player's ONLINE list by itself; otherwise type its code or address.
-3. One takes the HOME seat (player 1), the other AWAY (player 2). Both press READY, and the host kicks off.
-Escape, or closing the game's window, ends the match for both players, and both come back to the room.
+3. One takes the HOME seat (player 1), the other AWAY (player 2), and each picks a school. The host picks the pitch: grass,
+   dirt, sand, rocky, concrete or ice. Both press READY, and the host kicks off: the match starts at once, without menus.
+At full time both players come back to the room. Escape, or closing the game's window, ends the match earlier, for both.
 
 Both players need the same version of this program. Rollback (the default) keeps your own moves instant on a slow connection;
 Delay waits for both players' moves. The room decides whether the slowdown is removed; everything else stays your own.

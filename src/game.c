@@ -74,6 +74,7 @@ static const CycHostOption OPTIONS[] = {
     { "--place", true, "keep the place in FILE when the game is left" },
     { "--intro", true, "open with the picture FILE for two and a half seconds; any key or button skips it" },
     { "--go-on", false, "after --place: go on from there" },
+    { "--match", true, "H,A,G: straight to a practice match's kick-off: player 1's team H, player 2's A (0-4, the team menu's order), ground G (0-5, the pitch menu's); ,M: M minutes (1-9)" },
 };
 
 static bool s_four, s_go_on;
@@ -106,9 +107,13 @@ static bool option(void *ctx, const char *name, const char *value)
     if (!strcmp(name, "--intro")) return intro_open(value);
     if (!strcmp(name, "--go-on")) return s_go_on = true;
     if (!strcmp(name, "--view") && !strcmp(value, "4:3")) return s_four = true;
+    if (!strcmp(name, "--match")) return nsr_match(value);
     return !strcmp(name, "--sprites") ? nsr_sprites(value) : !strcmp(name, "--pace") ? nsr_pace(value) : !strcmp(name, "--motion") ? nsr_motion(value)
          : !strcmp(name, "--view") ? nsr_view(value) : !strcmp(name, "--overlay") && nsr_overlay(value);
 }
+
+/* --match goes straight to its kick-off: no opening picture, and no place to go on from. */
+static void power_on(void *ctx) { (void)ctx; if (nsr_match_prelude()) s_intro = NULL, s_go_on = false; }
 
 static void frame_begin(void *ctx) { (void)ctx; nsr_online_frame(); nsr_overlay_frame_begin(); }
 static void frame_end(void *ctx)
@@ -156,7 +161,7 @@ static const uint32_t *present(void *ctx, int *width, int *height)
 }
 
 static const CycHostExtras EXTRAS = {
-    .present = present, .frame_begin = frame_begin, .frame_end = frame_end, .event = event,
+    .present = present, .power_on = power_on, .frame_begin = frame_begin, .frame_end = frame_end, .event = event,
     .options = OPTIONS, .option_count = sizeof OPTIONS / sizeof OPTIONS[0], .option = option,
 };
 

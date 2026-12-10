@@ -2,6 +2,7 @@
 //! the engine each seated player starts when the host kicks off (the contract's §2 "Online").
 use crate::app::{emit_status, hide, lock, show, Exited, Shared};
 use crate::engine::{self, Kind};
+use crate::settings::{GROUNDS, TEAMS};
 use crate::{rom, win};
 use nsr_lobby::{Browser, LaunchPlan, LobbyEvent, NetMode, RoomInfo, RoomSnapshot, Rules, Seat, Server, ServerConfig, Session};
 use serde::Serialize;
@@ -90,6 +91,7 @@ pub(crate) fn check_plan(plan: &LaunchPlan) -> Result<(), String> {
     if !(2..=i32::MAX as u32).contains(&plan.session_id) {
         return Err(format!("session id {}", plan.session_id));
     }
+    check_match(&plan.rules)?;
     for (what, addr) in [("bind", &plan.bind), ("peer", &plan.peer)] {
         if addr.parse::<SocketAddrV4>().map_or(true, |a| a.port() == 0) {
             return Err(format!("{what} address {addr:?}"));
@@ -162,12 +164,28 @@ fn build_of(shared: &Shared) -> Result<String, String> {
     Ok(build)
 }
 
+/// The rules of a room this player opens: the [Netplay] settings, and the favourite team at Home (the host usually
+/// sits there) against the usual opponent, on the first pitch.
 pub fn rules_of(settings: &crate::settings::Settings) -> Rules {
+    let favourite = settings.netplay.team.min(TEAMS - 1);
     Rules {
         mode: if settings.netplay.mode == "delay" { NetMode::Delay } else { NetMode::Rollback },
         input_delay: settings.netplay.delay.min(10),
         remove_slowdown: settings.remove_slowdown,
+        home_team: favourite,
+        away_team: if favourite == 1 { 0 } else { 1 },
+        ground: 0,
     }
+}
+
+/// Teams and pitch the game has (contract §6).
+fn check_match(rules: &Rules) -> Result<(), String> {
+    for (what, value, count) in [("home team", rules.home_team, TEAMS), ("away team", rules.away_team, TEAMS), ("pitch", rules.ground, GROUNDS)] {
+        if u32::from(value) >= u32::from(count) {
+            return Err(format!("There is no {what} {value} (0 to {}).", count - 1));
+        }
+    }
+    Ok(())
 }
 
 pub fn browse(app: &AppHandle, shared: &Arc<Shared>, on: bool) -> Result<(), String> {
@@ -409,9 +427,26 @@ pub fn chat(shared: &Shared, text: &str) -> Result<(), String> {
 
 pub fn rules(shared: &Shared, mut rules: Rules) -> Result<(), String> {
     rules.input_delay = rules.input_delay.min(10);
+    check_match(&rules)?;
     with_session(shared, "Session::set_rules", |s, snapshot| {
         host_only(snapshot, "change the rules")?;
         s.set_rules(rules);
+        Ok(())
+    })
+}
+
+/// The team of the player's seat: Home picks the home team, Away the away team.
+pub fn team(shared: &Shared, team: u8) -> Result<(), String> {
+    if team >= TEAMS {
+        return Err(format!("There is no team {team} (0 to {}).", TEAMS - 1));
+    }
+    with_session(shared, "Session::set_team", |s, snapshot| {
+        if let Some(room) = snapshot {
+            if room.members.iter().any(|m| m.id == room.you && m.seat == Seat::Bench) {
+                return Err("Take the Home or the Away seat to pick a team.".into());
+            }
+        }
+        s.set_team(team);
         Ok(())
     })
 }
@@ -485,7 +520,7 @@ fn online_match(app: &AppHandle, shared: &Arc<Shared>, generation: u64, plan: La
                 };
                 let diagnostics = shared.root.join("diagnostics");
                 let log = diagnostics.join(format!("netplay-{}-slot{}.log", win::local_stamp(), plan.slot));
-                let args = engine::online_args(&settings, rom::CARTRIDGE, plan.rules.remove_slowdown);
+                let args = engine::online_args(&settings, rom::CARTRIDGE, &plan.rules);
                 let child = std::fs::create_dir_all(&diagnostics).and_then(|_| engine::start(&engine.exe, &args, &shared.root, &plan.env, Some(&log)));
                 match child {
                     Ok(child) => Ok((child, log, running)),
@@ -583,11 +618,14 @@ mod tests {
     #[test]
     fn odd_plans_are_refused() {
         assert_eq!(check_plan(&plan(123_456, 1)), Ok(()));
+        let mut mirror = plan(8, 1);
+        (mirror.rules.home_team, mirror.rules.away_team, mirror.rules.ground) = (TEAMS - 1, TEAMS - 1, GROUNDS - 1);
+        assert_eq!(check_plan(&mirror), Ok(()));
         let mut extra = plan(7, 0);
         extra.env.push(("NES_NET_PREDICTION".into(), "6".into()));
         assert_eq!(check_plan(&extra), Ok(()));
         let mut odd: Vec<LaunchPlan> = vec![plan(1, 0), plan(3_000_000_000, 0)];
-        for change in 0..7 {
+        for change in 0..9 {
             let mut p = plan(7, 0);
             match change {
                 0 => p.slot = 2,
@@ -596,13 +634,28 @@ mod tests {
                 3 => p.env.push(("NSR_NATIVE".into(), r"C:\elsewhere".into())),
                 4 => p.env.push(("NES_NET_TEST_INPUT".into(), "seat.txt".into())),
                 5 => p.env.retain(|(k, _)| k != "NES_NET_EXIT_ON_RETURN"),
-                _ => p.env[6].1 = "10.0.0.9:47779".into(),
+                6 => p.env[6].1 = "10.0.0.9:47779".into(),
+                7 => p.rules.away_team = TEAMS,
+                _ => p.rules.ground = GROUNDS,
             }
             odd.push(p);
         }
         for p in odd {
             assert!(check_plan(&p).is_err(), "{p:?}");
         }
+    }
+
+    #[test]
+    fn a_host_plays_its_favourite_team_at_home() {
+        let mut s = crate::settings::read(&crate::ini::Ini::new(false), &crate::ini::Ini::new(true));
+        let r = rules_of(&s);
+        assert_eq!((r.home_team, r.away_team, r.ground), (0, 1, 0), "the contract's defaults");
+        s.netplay.team = 1;
+        let r = rules_of(&s);
+        assert_eq!((r.home_team, r.away_team), (1, 0));
+        s.netplay.team = 4;
+        let r = rules_of(&s);
+        assert_eq!((r.home_team, r.away_team), (4, 1));
     }
 
     #[test]

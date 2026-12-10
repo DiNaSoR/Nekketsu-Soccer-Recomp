@@ -89,10 +89,14 @@ pub fn offline_args(s: &Settings, go_on: bool, intro: Option<&str>) -> Vec<Strin
     args
 }
 
-/// One seated player of a lobby match: the player's own picture, the room's pace; no place, no intro.
-pub fn online_args(s: &Settings, cartridge: &str, remove_slowdown: bool) -> Vec<String> {
+/// One seated player of a lobby match: the player's own picture; the room's pace and match (`--match home,away,ground`:
+/// the engine goes straight to that kick-off and ends the session at full time); no place, no intro.
+pub fn online_args(s: &Settings, cartridge: &str, rules: &nsr_lobby::Rules) -> Vec<String> {
     let [screen, motion] = view(s);
-    [cartridge, "--view", screen, "--motion", motion, "--sprites", sprites(s), "--pace", pace(remove_slowdown)].map(str::to_string).into()
+    let matchup = format!("{},{},{}", rules.home_team, rules.away_team, rules.ground);
+    [cartridge, "--view", screen, "--motion", motion, "--sprites", sprites(s), "--pace", pace(rules.remove_slowdown), "--match", &matchup]
+        .map(str::to_string)
+        .into()
 }
 
 /// Starts the engine without a console window; with `log`, its stdout and stderr go there. Netplay variables of
@@ -118,29 +122,36 @@ pub fn start(exe: &Path, args: &[String], cwd: &Path, env: &[(String, String)], 
     Ok(child)
 }
 
-/// A short word for the room on how a match ended, from the engine's exit code and log. Both peers of a match that
-/// ended normally (either player pressed Escape or closed the window: both drain and stop at the same frame,
-/// exit 0, "RB quiesced") say the same, so the room shows it once.
+/// A short word for the room on how a match ended, from the engine's exit code and log (src/online.c). At full time
+/// both peers log "nsr: full time" and say the same, so the room shows it once; when a player leaves (Escape or the
+/// window closed) both drain and exit 0, and only the leaver's log says "nsr: leaving the match".
 pub fn outcome(code: i32, log: &str) -> String {
     let has = |s: &str| log.contains(s);
-    let text = if code == 0 && has("RB quiesced") {
+    let text = if code == 0 && has("nsr: full time") {
         "full time"
     } else if has("peer gone (BYE") {
-        "the other player left"
+        "the other player left the match"
     } else if has("peer gone") {
         "connection lost"
     } else if has("peers not connected after") {
         "the other player never connected"
     } else if has("BOOT DIGEST MISMATCH") || has("MOD SETS DIFFER") || has("MOD SET NOT AGREED") || has("match refused") {
         "the games did not match"
-    } else if has("start refused") {
+    } else if has("start refused") || has("did not reach the kick-off") {
         "the match could not start"
     } else if code != 0 && !has("nes_netplay") {
         "the game did not start"
     } else if code != 0 {
         "the game stopped"
+    } else if has("nsr: leaving the match") {
+        "you left the match"
+    } else if has("match tick limit") {
+        "the test's tick limit"
+    } else if has("RB quiesced") {
+        "the other player left the match"
     } else {
-        "left the match"
+        // Out before the match began (Escape while connecting), or a second Escape that quits at once.
+        "you left the match"
     };
     text.to_string()
 }
@@ -174,21 +185,29 @@ mod tests {
             offline_args(&s, true, None).join(" "),
             r"game\cartridge.nes --view 21:9 --motion smooth --pace console --sprites console --place game\place.state --go-on"
         );
-        assert_eq!(online_args(&s, r"game\cartridge.nes", true).join(" "), r"game\cartridge.nes --view 21:9 --motion smooth --sprites console --pace steady");
+        let rules = nsr_lobby::Rules { home_team: 2, away_team: 2, ground: 5, ..nsr_lobby::Rules::default() };
+        assert_eq!(
+            online_args(&s, r"game\cartridge.nes", &rules).join(" "),
+            r"game\cartridge.nes --view 21:9 --motion smooth --sprites console --pace steady --match 2,2,5"
+        );
     }
 
     #[test]
     fn outcomes_and_digests() {
-        let drained = "nes_netplay: match tick limit — draining rollback\nnes_netplay: RB quiesced at sim=1201 after 16 ms";
-        assert_eq!(outcome(0, drained), "full time");
-        assert_eq!(outcome(0, "nes_netplay: RB quiesced at sim=4000 (requested at sim=3990: peer request)"), "full time");
+        let drained = "nes_netplay: RB quiesced at sim=4000 after 16 ms (requested at sim=3990: peer request)";
+        assert_eq!(outcome(0, &format!("nsr: full time; the match ends for both players\n{drained}")), "full time");
+        assert_eq!(outcome(0, &format!("nsr: leaving the match (Escape); it ends for the other player too\n{drained}")), "you left the match");
+        assert_eq!(outcome(0, &format!("nsr: leaving the match (the window was closed); it ends for the other player too\n{drained}")), "you left the match");
+        assert_eq!(outcome(0, drained), "the other player left the match");
+        assert_eq!(outcome(0, &format!("nes_netplay: match tick limit — draining rollback\n{drained}")), "the test's tick limit");
         assert_eq!(outcome(2, "nes_netplay: peer gone (silent 1.5 s; packets_rx=9 state_busy=0) — returning to the lobby"), "connection lost");
-        assert_eq!(outcome(2, "nes_netplay: peer gone (BYE; packets_rx=3 state_busy=0) — returning"), "the other player left");
+        assert_eq!(outcome(2, "nes_netplay: peer gone (BYE; packets_rx=3 state_busy=0) — returning"), "the other player left the match");
         assert_eq!(outcome(2, "nes_netplay: peers not connected after 30000 ms — returning to the lobby"), "the other player never connected");
-        assert_eq!(outcome(2, "nes_netplay: match refused (boot_digest_mismatch) — returning to the lobby"), "the games did not match");
+        assert_eq!(outcome(2, "nsr: match refused: the host's match is 0,1,0, this one's 0,1,2"), "the games did not match");
+        assert_eq!(outcome(1, "nsr: --match 0,1,0: the game's menus did not reach the kick-off in 3000 frames"), "the match could not start");
         assert_eq!(outcome(1, ""), "the game did not start");
         assert_eq!(outcome(-1073741819, "nes_netplay: boot barrier passed"), "the game stopped");
-        assert_eq!(outcome(0, "nes_netplay: boot barrier passed"), "left the match");
+        assert_eq!(outcome(0, "nes_netplay: started transport=lan slot=0"), "you left the match");
         let log = "x\nNET_TICK_DIGEST tick=1140 live master=0000abcd cpu_wram=1\nNET_TICK_DIGEST tick=11400 live master=ffffffff\nNET_TICK_DIGEST tick=1140 replay master=1234abcd cpu_wram=2\n";
         assert_eq!(tick_digest(log, 1140).as_deref(), Some("1234abcd"));
         assert_eq!(tick_digest(log, 60), None);

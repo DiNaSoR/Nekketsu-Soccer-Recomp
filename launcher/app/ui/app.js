@@ -28,6 +28,8 @@
   ];
   const SCREENS = { 'first-run': 'scr-first', home: 'scr-home', settings: 'scr-settings', controls: 'scr-controls', browse: 'scr-browse', room: 'scr-room' };
   const TEAM = { home: ['#e03131', '#a51d1d'], away: ['#1c7ed6', '#0f4f8f'] };
+  const MATCH = window.NSR_MATCH || { TEAMS: [], GROUNDS: [] };
+  const TEAM_COUNT = MATCH.TEAMS.length || 5, GROUND_COUNT = MATCH.GROUNDS.length || 6;
 
   let invoke = null, listen = null;
 
@@ -35,6 +37,7 @@
     booted: false, status: null, settings: null, screen: null, lastFocus: {},
     rooms: [], room: null, roomKey: null, hostInfo: null, joinVia: null, chatSig: '',
     ctrlPlayer: 0, capture: null, swallowKeyUp: null, match: null, matchTimer: 0, endedAt: -1e9, refreshQueued: false, refreshedAt: -1e9,
+    mySeat: undefined, enteredByMe: false, teamChangeAt: -1e9, result: null, awaitResult: false, awaitUntil: 0, kickAtMs: -1, playMarkAt: -1, matchReason: null,
     running: false, busy: new Set(), roomNameTouched: false, whistleAt: 0, padHeldKey: '',
   };
 
@@ -61,6 +64,20 @@
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
   const isTyping = (el) => !!el && el.matches && el.matches('input[type="text"], input:not([type]), textarea');
   const isRange = (el) => !!el && el.matches && el.matches('input[type="range"]');
+
+  /* The match a room chose (contract section 6), with the defaults for rules from an older program. */
+  const inRange = (v, n, usual) => (Number.isInteger(v) && v >= 0 && v < n ? v : usual);
+  const teamInfo = (i) => MATCH.TEAMS[i] || { jp: '', name: 'Team ' + (Number(i) + 1) };
+  const groundName = (i) => (MATCH.GROUNDS[i] && MATCH.GROUNDS[i].name) || 'Pitch ' + (Number(i) + 1);
+  const groundJp = (i) => (MATCH.GROUNDS[i] && MATCH.GROUNDS[i].jp) || '';
+  /* A ground's names for a label: English, then the game's own Japanese. */
+  const groundLabel = (i) => [h('b', { text: groundName(i) }), groundJp(i) ? h('span', { class: 'jp', lang: 'ja', text: groundJp(i) }) : null];
+  const matchOf = (rules) => {
+    const r = rules || {};
+    return { home: inRange(r.homeTeam, TEAM_COUNT, 0), away: inRange(r.awayTeam, TEAM_COUNT, 1), ground: inRange(r.ground, GROUND_COUNT, 0) };
+  };
+  const fixture = (mt) => teamInfo(mt.home).name + ' vs ' + teamInfo(mt.away).name + ' on ' + groundName(mt.ground);
+  const favouriteTeam = () => inRange(S.settings && S.settings.netplay && S.settings.netplay.team, TEAM_COUNT, 0);
 
   function errText(e) {
     if (typeof e === 'string') return e;
@@ -950,6 +967,17 @@
     $('#name-count').textContent = input.value.length + '/16';
     const room = $('#room-name');
     if (!S.roomNameTouched && document.activeElement !== room) room.value = defaultRoomName(st.netplay.name);
+    const fav = favouriteTeam(), t = teamInfo(fav);
+    for (const b of $$('.fav-team')) b.setAttribute('aria-checked', String(Number(b.dataset.team) === fav));
+    $('#fav-name').replaceChildren(h('b', { lang: 'ja', text: t.jp }), h('span', { text: t.name }));
+  }
+
+  /* The favourite school: the team this player brings to Home or Away when taking a seat. */
+  function buildFavourites() {
+    $('#fav-teams').replaceChildren(...MATCH.TEAMS.map((t, i) => h('button', {
+      class: 'fav-team', type: 'button', role: 'radio', 'aria-checked': 'false', 'data-team': String(i), title: t.name + ' · ' + t.jp,
+      'aria-label': t.name + ', ' + t.jp, onclick: () => { SND.select(); save((st) => { st.netplay.team = i; }, 'team'); },
+    }, P.crest(i))));
   }
 
   function commitName() {
@@ -1057,13 +1085,15 @@
     const name = ($('#room-name').value.trim() || defaultRoomName(S.settings.netplay.name)).slice(0, 24);
     const btn = $('#host-btn');
     setBusy('lobby', true, btn);
+    forgetRoom();
+    S.enteredByMe = true;
     try {
       S.hostInfo = await call('lobby_host', { roomName: name });
       S.joinVia = null;
       SND.select();
       if (S.room && S.screen !== 'room') go('room');
     } catch (_) {
-      /* shown */
+      S.enteredByMe = false;
     } finally {
       setBusy('lobby', false, btn);
     }
@@ -1080,6 +1110,8 @@
     await commitName();
     const b = btn || $('#join-btn');
     setBusy('lobby', true, b);
+    forgetRoom();
+    S.enteredByMe = true;
     try {
       await call('lobby_join', { target: t });
       S.hostInfo = null;
@@ -1087,7 +1119,7 @@
       SND.select();
       if (S.room && S.screen !== 'room') go('room');
     } catch (_) {
-      /* shown */
+      S.enteredByMe = false;
     } finally {
       setBusy('lobby', false, b);
     }
@@ -1100,26 +1132,105 @@
     S.room = snap || null;
     if (!S.booted) return;
     if (!snap) {
-      S.roomKey = null;
+      forgetRoom();
       hideCountdown();
       if (S.screen === 'room') go('browse');
       return;
     }
+    trackResult(prev, snap);
     if (S.screen !== 'room') go('room');
     else renderRoom();
     phaseChange(prev, snap);
+    seatMoves(snap);
+    readyCleared(prev, snap);
+    const picker = $('#ov-team');
+    if (!picker.hidden && (snap.phase !== 'lobby' || S.mySeat !== picker.dataset.seat)) closeOverlay(picker);
   }
 
   function onClosed(p) {
     const reason = (p && p.reason) || 'The room closed.';
     S.room = null;
-    S.roomKey = null;
-    S.hostInfo = null;
+    forgetRoom();
     hideCountdown();
     if (S.match && S.match.phase !== 'ended') closeMatch();
+    if (!$('#ov-team').hidden) closeOverlay($('#ov-team'));
     toast(reason, 'bad');
     if (S.screen === 'room') go('browse');
   }
+
+  /* What belonged to the room just left. */
+  function forgetRoom() {
+    Object.assign(S, { roomKey: null, mySeat: undefined, enteredByMe: false, result: null, awaitResult: false, kickAtMs: -1, playMarkAt: -1, matchReason: null });
+    if (!S.room) S.hostInfo = null;
+  }
+
+  /* Taking Home or Away brings the player's favourite school along (contract section 6). Only for a move made here
+   * (a seat taken, or the room just hosted or joined), not for a seat found already taken after the page reloaded. */
+  function seatMoves(snap) {
+    const me = snap.members.find((m) => m.id === snap.you);
+    const seat = me ? me.seat : null;
+    const before = S.mySeat;
+    S.mySeat = seat;
+    const moved = before === undefined ? S.enteredByMe : before !== seat;
+    S.enteredByMe = false;
+    if (!moved || (seat !== 'home' && seat !== 'away') || snap.phase !== 'lobby') return;
+    const fav = favouriteTeam(), mt = matchOf(snap.rules);
+    if ((seat === 'home' ? mt.home : mt.away) === fav) return;
+    S.teamChangeAt = performance.now();
+    quietly(call('lobby_team', { team: fav }));
+  }
+
+  /* The room clears both players' Ready when the teams or the pitch change; say why, unless it was this player. */
+  function readyCleared(prev, snap) {
+    if (!prev || snap.phase !== 'lobby') return;
+    const was = prev.members.find((m) => m.id === prev.you), now = snap.members.find((m) => m.id === snap.you);
+    if (!was || !now || !was.ready || now.ready || was.seat !== now.seat) return;
+    const a = matchOf(prev.rules), b = matchOf(snap.rules);
+    if (a.home === b.home && a.away === b.away && a.ground === b.ground) return;
+    if (performance.now() - S.teamChangeAt < 3000) return;
+    toast('The match is now ' + fixture(b) + '. Get ready again!', 'info');
+  }
+
+  /* The result line of the last match: the room's own line in the chat after full time (or the match's reason). */
+  const RESULTISH = /\d+\s*[-–:]\s*\d+|full[ -]?time|final|\bwins?\b|draw|result/i;
+
+  function trackResult(prev, snap) {
+    const chat = snap.chat || [];
+    const lastAt = chat.length ? chat[chat.length - 1].atMs : -1;
+    const was = prev ? prev.phase : null;
+    if (snap.phase === 'countdown' || snap.phase === 'playing') {
+      if (S.kickAtMs < 0 || (was === 'lobby' && snap.phase === 'countdown')) {
+        S.kickAtMs = lastAt;
+        S.result = null;
+        S.matchReason = null;
+        S.awaitResult = false;
+      }
+      if (snap.phase === 'playing') S.playMarkAt = lastAt;
+      return;
+    }
+    if (was === 'playing') {
+      S.awaitResult = true;
+      S.awaitUntil = performance.now() + 8000;
+      later('result', 8100, () => {
+        if (!S.awaitResult || !S.room) return;
+        trackResult(S.room, S.room);
+        if (S.screen === 'room') renderRoom();
+      });
+    }
+    if (!S.awaitResult) return;
+    const after = (t) => chat.filter((l) => l.system && l.atMs > t);
+    const line = after(S.kickAtMs).filter((l) => RESULTISH.test(l.text)).pop() || after(S.playMarkAt)[0];
+    if (line) {
+      S.result = line.text;
+      S.awaitResult = false;
+    } else if (performance.now() > S.awaitUntil) {
+      S.result = S.matchReason ? capital(S.matchReason) : null;
+      S.awaitResult = false;
+    }
+    if (S.result && S.match && S.match.phase === 'ended') renderMatch();
+  }
+
+  const capital = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1).replace(/\.?$/, '.');
 
   function roomView(r) {
     const me = r.members.find((m) => m.id === r.you) || null;
@@ -1159,16 +1270,58 @@
       kick);
   }
 
+  /* A seat's school: shown to all; the player sitting there opens the team choice from it. When both sides chose the
+   * same school, the Away side plays in its second kit. */
+  function teamRow(seat, team, v, mirror) {
+    const t = teamInfo(team);
+    const kit = mirror && seat === 'away' ? ' · 2nd kit' : '';
+    const names = h('span', { class: 'team-names' }, h('b', { class: 'team-jp', lang: 'ja', text: t.jp }), h('span', { class: 'team-en', text: t.name + kit }));
+    if (v.me && v.me.seat === seat && v.phase === 'lobby')
+      return h('button', { class: 'team-row is-mine', type: 'button', 'data-key': 'team-' + seat, title: 'Choose your team',
+        'aria-label': 'Your team: ' + t.name + kit + ', ' + t.jp + '. Press to choose another.', onclick: () => openTeamPicker(seat) },
+        P.crest(team), names, h('span', { class: 'team-change', 'aria-hidden': 'true' }, h('span', { class: 'team-change-t', text: 'Change' }), P.icon('arrow')));
+    return h('div', { class: 'team-row', title: t.name + kit + ' · ' + t.jp }, P.crest(team), names);
+  }
+
   function seatPanel(seat, m, v) {
     const n = seat === 'home' ? 1 : 2;
-    const mine = !!(v.me && v.me.seat === seat);
     const label = seat === 'home' ? 'Home' : 'Away';
-    const take = h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'take-' + seat, disabled: mine || !!m || v.phase !== 'lobby', onclick: () => seatTo(seat) },
-      mine ? 'Your seat' : m ? 'Taken' : 'Take ' + label);
+    const mt = matchOf(v.r.rules);
     return [
-      h('div', { class: 'seat-h' }, P.jersey(n, TEAM[seat][0], TEAM[seat][1]), h('div', null, h('b', { text: label.toUpperCase() }), h('small', { text: 'Player ' + n })), take),
-      m ? memberCard(m, v) : h('div', { class: 'seat-empty', text: 'Open seat' }),
+      h('span', { class: 'seat-tab', 'aria-hidden': 'true' }, label + ' · Player ' + n),
+      teamRow(seat, seat === 'home' ? mt.home : mt.away, v, mt.home === mt.away),
+      m ? memberCard(m, v) : h('div', { class: 'seat-empty' }, h('span', { text: 'Open seat' }),
+        h('button', { class: 'btn btn--small', type: 'button', 'data-key': 'take-' + seat, disabled: v.phase !== 'lobby', onclick: () => seatTo(seat) }, 'Take ' + label)),
     ];
+  }
+
+  function openTeamPicker(seat) {
+    const r = S.room;
+    if (!r) return;
+    const mt = matchOf(r.rules), cur = seat === 'home' ? mt.home : mt.away, fav = favouriteTeam();
+    const ov = $('#ov-team');
+    ov.dataset.seat = seat;
+    $('#team-pick-sub').textContent = (seat === 'home' ? 'Home, player 1' : 'Away, player 2') + ' · on ' + groundName(mt.ground) +
+      '. A new team asks both players to get ready again; the same school on both sides is fine (Away wears its second kit).';
+    const cards = MATCH.TEAMS.map((t, i) => h('button', {
+      class: 'team-card', type: 'button', role: 'radio', 'aria-checked': String(i === cur), 'data-team': String(i),
+      'aria-label': t.name + ', ' + t.jp + (i === fav ? ', your favourite' : ''), onclick: () => chooseTeam(seat, i),
+    }, P.crest(i), h('b', { class: 'team-jp', lang: 'ja', text: t.jp }), h('span', { class: 'team-en', text: t.name }),
+    i === fav ? h('span', { class: 'tag tag--fav', text: 'Favourite' }) : null));
+    $('#team-cards').replaceChildren(...cards);
+    openOverlay(ov, { cancel: () => closeOverlay(ov) });
+    if (cards[cur]) cards[cur].focus();
+  }
+
+  function chooseTeam(seat, i) {
+    closeOverlay($('#ov-team'));
+    const r = S.room;
+    if (!r) return;
+    const mt = matchOf(r.rules);
+    if ((seat === 'home' ? mt.home : mt.away) === i) return;
+    S.teamChangeAt = performance.now();
+    SND.select();
+    quietly(call('lobby_team', { team: i }));
   }
 
   function benchPanel(v) {
@@ -1205,11 +1358,26 @@
     $('#room-addr').textContent = addr.length ? addr.join('\n') : '—';
     $('#room-addr').parentElement.hidden = !addr.length;
 
+    const mt = matchOf(r.rules);
     const live = $('#room-live');
-    live.hidden = r.phase !== 'playing';
-    if (r.phase === 'playing') live.textContent = 'Match in progress: ' + (v.home ? v.home.name : 'Home') + ' vs ' + (v.away ? v.away.name : 'Away');
+    if (r.phase === 'playing') {
+      live.className = 'room-live';
+      live.textContent = 'Match in progress: ' + teamInfo(mt.home).name + (v.home ? ' (' + v.home.name + ')' : '') + ' vs ' + teamInfo(mt.away).name + (v.away ? ' (' + v.away.name + ')' : '') + ' on ' + groundName(mt.ground);
+    } else if (r.phase === 'lobby' && S.result) {
+      live.className = 'room-live room-live--result';
+      live.replaceChildren(h('span', { class: 'result-k', text: 'Last match' }), P.icon('whistle'), h('span', { class: 'result-t', text: S.result }));
+    }
+    live.hidden = !(r.phase === 'playing' || (r.phase === 'lobby' && S.result));
 
-    const key = JSON.stringify([r.you, r.hostId, r.phase, r.members.map((m) => [m.id, m.name, m.seat, m.ready, m.isHost, m.inMatch])]);
+    const vsp = $('#vs-pitch');
+    if (vsp.dataset.ground !== String(mt.ground)) {
+      vsp.dataset.ground = String(mt.ground);
+      vsp.replaceChildren(P.ground(mt.ground));
+    }
+    $('#vs-pitch-name').replaceChildren(...groundLabel(mt.ground));
+    $('#vs-col').title = 'Pitch: ' + groundName(mt.ground) + (groundJp(mt.ground) ? ' (' + groundJp(mt.ground) + ')' : '');
+
+    const key = JSON.stringify([r.you, r.hostId, r.phase, mt, r.members.map((m) => [m.id, m.name, m.seat, m.ready, m.isHost, m.inMatch])]);
     if (key !== S.roomKey) {
       S.roomKey = key;
       const scr = $('#scr-room');
@@ -1241,14 +1409,15 @@
     kick.hidden = !v.isHost;
     const both = !!(v.home && v.away && v.home.ready && v.away.ready);
     kick.disabled = !both || r.phase !== 'lobby';
+    kick.title = 'The game opens straight at kick-off: ' + fixture(mt) + '.';
     let why;
-    if (r.phase === 'countdown') why = 'Kick-off!';
-    else if (r.phase === 'playing') why = 'The match is on.';
+    if (r.phase === 'countdown') why = 'Kick-off: ' + fixture(mt) + '!';
+    else if (r.phase === 'playing') why = 'The match is on. Back here at full time.';
     else if (!v.home || !v.away) why = 'Waiting for a player ' + (!v.home && !v.away ? 'on each side' : !v.home ? 'at Home' : 'at Away') + '.';
     else if (!v.home.ready || !v.away.ready) {
       const late = [v.home, v.away].filter((m) => !m.ready).map((m) => (m.id === v.you ? 'you' : m.name));
       why = 'Waiting for ' + late.join(' and ') + ' to get ready.';
-    } else why = v.isHost ? 'Both ready: kick off when you like!' : 'Both ready: the host kicks off.';
+    } else why = (v.isHost ? 'Both ready! Kick off and ' : 'Both ready: when the host kicks off, ') + fixture(mt) + ' starts at once, no menus.';
     if (!v.isHost && r.phase === 'lobby' && !(both)) why += ' The host kicks off.';
     $('#kickoff-why').textContent = why;
 
@@ -1258,6 +1427,12 @@
 
   function renderRules(rules, isHost, phase) {
     const can = isHost && phase === 'lobby';
+    const mt = matchOf(rules);
+    for (const b of $$('#rule-pitch .pitch')) {
+      b.setAttribute('aria-checked', String(Number(b.dataset.ground) === mt.ground));
+      b.disabled = !can;
+    }
+    $('#pitch-name').replaceChildren(...groundLabel(mt.ground));
     for (const b of $$('#rule-mode button')) {
       b.setAttribute('aria-checked', String(b.dataset.mode === rules.mode));
       b.disabled = !can;
@@ -1285,10 +1460,24 @@
 
   function sendRules(patch) {
     if (!S.room) return;
-    const rules = Object.assign({}, S.room.rules, patch);
+    const mt = matchOf(S.room.rules);
+    const rules = Object.assign({ homeTeam: mt.home, awayTeam: mt.away, ground: mt.ground }, S.room.rules, patch);
     S.room.rules = rules;
     renderRules(rules, S.room.you === S.room.hostId, S.room.phase);
     quietly(call('lobby_rules', { rules }));
+  }
+
+  /* The host's choice of ground: six swatches in the rules (a change asks both players to get ready again). */
+  function buildPitches() {
+    $('#rule-pitch').replaceChildren(...MATCH.GROUNDS.map((g, i) => h('button', {
+      class: 'pitch', type: 'button', role: 'radio', 'aria-checked': 'false', 'data-ground': String(i), title: groundName(i) + ' · ' + groundJp(i),
+      'aria-label': groundName(i), onclick: () => {
+        if (!S.room || matchOf(S.room.rules).ground === i) return;
+        S.teamChangeAt = performance.now();
+        SND.select();
+        sendRules({ ground: i });
+      },
+    }, P.ground(i))));
   }
 
   function fmtAt(ms) {
@@ -1352,8 +1541,7 @@
       /* shown */
     }
     S.room = null;
-    S.roomKey = null;
-    S.hostInfo = null;
+    forgetRoom();
     hideCountdown();
     go('browse');
   }
@@ -1405,11 +1593,23 @@
     }
     if (was === 'playing' && snap.phase === 'lobby') {
       if (S.match && S.match.phase !== 'ended') onMatch({ phase: 'ended', slot: S.match.slot, reason: null });
-      else if (!S.match && performance.now() - S.endedAt > 60000) {
-        whistle('fullTime');
-        toast('Full time!', 'info');
-      }
+      else if (!S.match && performance.now() - S.endedAt > 60000) whistle('fullTime');
     }
+  }
+
+  /* Who plays whom, where: under the countdown. */
+  function fixtureLine() {
+    const box = $('#count-match');
+    if (!S.room) {
+      box.replaceChildren();
+      return;
+    }
+    const mt = matchOf(S.room.rules);
+    box.replaceChildren(
+      h('span', { class: 'fx-team' }, P.crest(mt.home), teamInfo(mt.home).name),
+      h('span', { class: 'fx-vs', text: 'vs' }),
+      h('span', { class: 'fx-team' }, teamInfo(mt.away).name, P.crest(mt.away)),
+      h('span', { class: 'fx-pitch' }, P.ground(mt.ground), ...groundLabel(mt.ground)));
   }
 
   function showCountdown(n) {
@@ -1419,6 +1619,7 @@
     const s = String(n == null ? '' : n);
     num.classList.remove('word', 'pop');
     num.replaceChildren(P.supports(s, true) ? P.text(s, PX.countBig) : P.text(s, PX.count));
+    fixtureLine();
     void num.offsetWidth;
     num.classList.add('pop');
     whistle('peep');
@@ -1431,6 +1632,7 @@
     num.classList.remove('pop');
     num.classList.add('word');
     num.replaceChildren(P.text('KICK OFF!', PX.count));
+    fixtureLine();
     void num.offsetWidth;
     num.classList.add('pop');
     whistle('kickoff');
@@ -1454,6 +1656,7 @@
       hideCountdown();
       whistle('fullTime');
       refreshSettings();
+      if (m.reason) S.matchReason = m.reason;
       S.endedAt = performance.now();
       S.matchTimer = setTimeout(closeMatch, 9000);
     }
@@ -1470,31 +1673,42 @@
     const m = S.match;
     if (!m) return;
     const v = S.room ? roomView(S.room) : null;
+    const mt = matchOf(S.room && S.room.rules);
+    const mine = m.slot === 0 ? mt.home : m.slot === 1 ? mt.away : null;
     const side = m.slot === 0 ? 'Home (player 1)' : m.slot === 1 ? 'Away (player 2)' : null;
     const fullTime = m.phase === 'ended' && (!m.reason || /full[ -]?time/i.test(m.reason));
     const title = m.phase === 'ended' ? (fullTime ? 'FULL TIME' : 'MATCH OVER') : m.phase === 'starting' ? 'KICK OFF!' : 'MATCH ON';
     const card = $('#match-card');
+    const team = (which, t, player) => h('div', { class: 'match-side match-side--' + which }, P.crest(t),
+      h('span', { class: 'ms-names' }, h('b', { text: teamInfo(t).name }), h('small', { text: player })));
     const vs = h('div', { class: 'match-vs' },
-      h('div', { class: 'match-side match-side--home' }, P.jersey(1, TEAM.home[0], TEAM.home[1]), h('b', { text: v && v.home ? v.home.name : 'Home' })),
+      team('home', mt.home, v && v.home ? v.home.name : 'Home'),
       h('span', { class: 'vs-mark', text: 'VS' }),
-      h('div', { class: 'match-side match-side--away' }, P.jersey(2, TEAM.away[0], TEAM.away[1]), h('b', { text: v && v.away ? v.away.name : 'Away' })));
+      team('away', mt.away, v && v.away ? v.away.name : 'Away'));
     const kids = [
       h('h2', { class: 'sr', id: 'match-h', text: title }),
       h('div', { class: 'match-title', 'aria-hidden': 'true' }, P.text(title, PX.title)),
       vs,
+      h('p', { class: 'match-pitch' }, P.ground(mt.ground), ...groundLabel(mt.ground)),
     ];
+    const you = side ? 'You play ' + side + ' with ' + teamInfo(mine).name + '. ' : '';
     if (m.phase === 'starting') {
-      kids.push(h('p', { class: 'sub', text: 'Starting the game…' }), h('p', { class: 'detail', text: side ? 'You play ' + side + '.' : '' }));
+      kids.push(h('p', { class: 'sub', text: 'Straight to kick-off: no title, no menus.' }), h('p', { class: 'detail', text: you }));
     } else if (m.phase === 'playing') {
       kids.push(h('p', { class: 'sub', text: 'The game plays in its own window.' }),
-        h('p', { class: 'detail', text: (side ? 'You play ' + side + '. ' : '') + 'Escape in the game ends the match for both of you.' }));
+        h('p', { class: 'detail', text: you + 'At full time you come back here. Escape ends the match for both of you.' }));
     } else {
-      const reason = fullTime ? 'Good game!' : m.reason.charAt(0).toUpperCase() + m.reason.slice(1).replace(/\.?$/, '.');
+      const reason = S.result || (fullTime ? 'Good game!' : capital(m.reason));
       kids.push(h('p', { class: 'sub', text: reason }),
         h('button', { class: 'btn btn--gold', type: 'button', 'data-default': '', onclick: closeMatch }, 'Back to the room'),
         h('small', { class: 'auto', text: 'Back to the room by itself in a few seconds.' }));
     }
+    const focused = document.activeElement && card.contains(document.activeElement);
     card.replaceChildren(...kids);
+    if (focused) {
+      const f = card.querySelector('[data-default]');
+      if (f) f.focus();
+    }
   }
 
   function closeMatch() {
@@ -1830,6 +2044,7 @@
     $('#join-btn').addEventListener('click', () => joinRoom($('#join-target').value));
 
     $('#leave-btn').addEventListener('click', leaveRoom);
+    $('#team-cancel').addEventListener('click', () => closeOverlay($('#ov-team')));
     $('#room-code').addEventListener('click', copyCode);
     $('#ready-btn').addEventListener('click', () => {
       const me = S.room && S.room.members.find((m) => m.id === S.room.you);
@@ -1875,6 +2090,8 @@
     buildShapes();
     buildBindRows();
     buildPadArt();
+    buildFavourites();
+    buildPitches();
     wire();
     renderHints();
 
@@ -1912,6 +2129,10 @@
     requestAnimationFrame(padFrame);
     document.body.classList.add('ready');
     const first = !status || status.rom === 'missing' ? 'first-run' : S.room ? 'room' : SCREENS[mock.start] ? mock.start : 'home';
+    if (S.room) {
+      trackResult(null, S.room);
+      seatMoves(S.room);
+    }
     go(first, { instant: true });
     if (S.room) phaseChange(null, S.room);
   }

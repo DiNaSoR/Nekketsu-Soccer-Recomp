@@ -1,6 +1,7 @@
 //! The settings the Classic launcher (src/settings.c) keeps, read and written the same way, plus [Netplay].
 //!
-//!   settings.ini   [Settings] Screen SmoothMotion RemoveSlowdown RemoveFlicker, [Netplay] Name LobbyPort GamePort Mode Delay
+//!   settings.ini   [Settings] Screen SmoothMotion RemoveSlowdown RemoveFlicker,
+//!                  [Netplay] Name LobbyPort GamePort Mode Delay Team
 //!   config.ini     the engine's: [Display] Fullscreen (+ the scaling keys before every launch), [Audio] Volume,
 //!                  [Input] Player1Source Player2Source, [Keyboard.PlayerN] / [Gamepad.PlayerN] bindings
 use crate::ini::Ini;
@@ -20,6 +21,10 @@ pub const PAD_NAMES: [&str; 25] = [
 pub const SCREENS: [&str; 4] = ["4:3", "wide", "21:9", "32:9"];
 pub const DEFAULT_NAME: &str = "Player";
 pub const NAME_MAX: usize = 16;
+/// The game's teams, in its team-menu order (contract §6): 0 Nekketsu, 1 Shichifuku, 2 Shiguma, 3 Ipponzuri, 4 Hattori.
+pub const TEAMS: u8 = nsr_lobby::TEAM_COUNT;
+/// The pitches, in the pitch-select screen's cursor order.
+pub const GROUNDS: u8 = nsr_lobby::GROUND_COUNT;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Bindings {
@@ -71,6 +76,13 @@ pub struct NetSettings {
     pub mode: String,
     #[serde(deserialize_with = "number")]
     pub delay: u8,
+    /// The player's favourite team (0..TEAMS). A page that does not send it keeps the one saved.
+    #[serde(default = "no_team", deserialize_with = "number")]
+    pub team: u8,
+}
+
+fn no_team() -> u8 {
+    u8::MAX
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -222,6 +234,7 @@ pub fn read(own: &Ini, host: &Ini) -> Settings {
             game_port: net_port("GamePort", nsr_lobby::DEFAULT_GAME_PORT, 65534),
             mode: if mode == "delay" { mode } else { "rollback".to_string() },
             delay: own.get("Netplay", "Delay").and_then(atoi).map_or(2, |d| d.clamp(0, 10) as u8),
+            team: own.get("Netplay", "Team").and_then(atoi).filter(|t| (0..i64::from(TEAMS)).contains(t)).map_or(0, |t| t as u8),
         },
     }
 }
@@ -276,6 +289,9 @@ pub fn normalize(new: &Settings, old: &Settings) -> Settings {
         n.mode = old.netplay.mode.clone();
     }
     n.delay = n.delay.min(10);
+    if n.team >= TEAMS {
+        n.team = old.netplay.team;
+    }
     s
 }
 
@@ -305,6 +321,7 @@ pub fn write(own: &mut Ini, host: &mut Ini, old: &Settings, new: &Settings) {
     net_set("GamePort", a.game_port.to_string(), b.game_port.to_string());
     net_set("Mode", a.mode.clone(), b.mode.clone());
     net_set("Delay", a.delay.to_string(), b.delay.to_string());
+    net_set("Team", a.team.to_string(), b.team.to_string());
     if old.fullscreen != new.fullscreen {
         host.set("Display", "Fullscreen", bit(new.fullscreen));
     }
@@ -479,7 +496,7 @@ mod tests {
         assert_eq!(s.controls[0].keyboard, Bindings::from(KEYBOARD));
         assert_eq!(s.controls[1].keyboard, Bindings::from(["None"; 8]));
         assert_eq!(s.controls[1].gamepad, Bindings::from(GAMEPAD));
-        assert_eq!(s.netplay, NetSettings { name: "Player".into(), lobby_port: 47778, game_port: 47779, mode: "rollback".into(), delay: 2 });
+        assert_eq!(s.netplay, NetSettings { name: "Player".into(), lobby_port: 47778, game_port: 47779, mode: "rollback".into(), delay: 2, team: 0 });
     }
 
     #[test]
@@ -584,5 +601,25 @@ mod tests {
         v["netplay"]["gamePort"] = serde_json::json!(70000);
         let s: Settings = serde_json::from_value(v).unwrap();
         assert_eq!((s.volume, s.netplay.delay, s.netplay.game_port), (55, 3, 65535));
+    }
+
+    #[test]
+    fn the_favourite_team_is_kept_in_netplay() {
+        let (mut own, mut host) = (Ini::parse("[Netplay]\r\nTeam=3\r\n", false), Ini::new(true));
+        let old = read(&own, &host);
+        assert_eq!(old.netplay.team, 3);
+        assert_eq!(read(&Ini::parse("[Netplay]\r\nTeam=5\r\n", false), &host).netplay.team, 0, "out of range: the usual one");
+        // A page that sends no team, or one the game does not have, keeps the saved one.
+        let mut v = serde_json::to_value(&old).unwrap();
+        v["netplay"].as_object_mut().unwrap().remove("team");
+        let missing: Settings = serde_json::from_value(v).unwrap();
+        let mut bad = old.clone();
+        bad.netplay.team = 7;
+        assert_eq!(normalize(&missing, &old).netplay.team, 3);
+        assert_eq!(normalize(&bad, &old).netplay.team, 3);
+        let mut new = old.clone();
+        new.netplay.team = 4;
+        write(&mut own, &mut host, &old, &normalize(&new, &old));
+        assert_eq!(own.text(), "[Netplay]\r\nTeam=4\r\n");
     }
 }

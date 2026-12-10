@@ -110,9 +110,12 @@ Two players, each with this program and their own copy of the game, can play eac
 
 1. One player opens **Online** and hosts a room. The room shows a short code and its addresses.
 2. On the same network, the room appears by itself in the other player's **Online** list. Otherwise, type its code or address.
-3. One player takes the **Home** seat (player 1), the other the **Away** seat (player 2). Both press **Ready**, and the host kicks off.
+3. One player takes the **Home** seat (player 1), the other the **Away** seat (player 2), and each picks a school. The host
+   picks the pitch: grass, dirt, sand, rocky, concrete or ice. Both press **Ready**, and the host kicks off: the match starts at
+   once, without the game's menus.
 
-Escape, or closing the game's window, ends the match for both players and brings both back to the room for a rematch.
+At full time, both players come back to the room for a rematch. Escape, or closing the game's window, ends the match earlier,
+for both.
 
 - Both players need the same version of the program.
 - **Rollback**, the default, keeps your own moves instant on a slow connection; **Delay** waits for both players' moves instead.

@@ -19,7 +19,7 @@
 //! `room {room}` (a [`RoomSnapshot`], after every change), `ping {n}` (every second, answered
 //! with `pong {n}`: that is [`Member::ping_ms`]), `launch {plan}` (the engine's half of a
 //! [`LaunchPlan`]: the member builds the environment itself) and `bye {reason}` before it closes
-//! the connection. The member sends `seat`, `ready`, `chat`, `rules`, `kick`, `kickoff`,
+//! the connection. The member sends `seat`, `ready`, `team`, `chat`, `rules`, `kick`, `kickoff`,
 //! `matchOver` and `leave`. Either side drops a peer it has not heard from for 6 seconds.
 //!
 //! Neither side trusts the other: the first line must come whole within 4 KB and 5 seconds; a
@@ -54,7 +54,8 @@ mod wire;
 mod tests;
 
 /// Bumped whenever the wire protocol changes; a mismatch is refused with a readable reason.
-pub const PROTOCOL_VERSION: u32 = 1;
+/// 2: the rules carry the match (teams and pitch), and members pick their team.
+pub const PROTOCOL_VERSION: u32 = 2;
 /// UDP port rooms announce themselves on.
 pub const DISCOVERY_PORT: u16 = 47_777;
 /// TCP port of a room's lobby, unless the host picks another.
@@ -75,6 +76,11 @@ pub const MAX_CHAT_CHARS: usize = 200;
 pub const CHAT_HISTORY: usize = 60;
 /// Largest [`Rules::input_delay`]; larger values are clamped.
 pub const MAX_INPUT_DELAY: u8 = 10;
+/// Teams to choose from, numbered in the game's team-menu order: 0 熱血高校 (Nekketsu),
+/// 1 七福学園高校 (Shichifuku), 2 死愚魔高校 (Shiguma), 3 一本釣水産高校 (Ipponzuri), 4 服部学園 (Hattori).
+pub const TEAM_COUNT: u8 = 5;
+/// Pitches to choose from, numbered in the pitch-select screen's cursor order.
+pub const GROUND_COUNT: u8 = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -83,7 +89,8 @@ pub enum NetMode {
     Delay,
 }
 
-/// What every peer of a match must agree on.
+/// What every peer of a match must agree on: how they play together, and the match itself (the
+/// engine starts straight at its kick-off with `--match homeTeam,awayTeam,ground`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Rules {
@@ -93,11 +100,24 @@ pub struct Rules {
     /// `--pace steady` on every peer. It changes the game's logic, so it is the room's choice,
     /// not a player's.
     pub remove_slowdown: bool,
+    /// Home's team (player 1), 0..TEAM_COUNT; larger values are clamped.
+    #[serde(default)]
+    pub home_team: u8,
+    /// Away's team (player 2), 0..TEAM_COUNT; larger values are clamped. Mirror matches are fine.
+    #[serde(default = "default_away_team")]
+    pub away_team: u8,
+    /// The pitch, 0..GROUND_COUNT; larger values are clamped.
+    #[serde(default)]
+    pub ground: u8,
+}
+
+fn default_away_team() -> u8 {
+    1
 }
 
 impl Default for Rules {
     fn default() -> Self {
-        Rules { mode: NetMode::Rollback, input_delay: 2, remove_slowdown: true }
+        Rules { mode: NetMode::Rollback, input_delay: 2, remove_slowdown: true, home_team: 0, away_team: 1, ground: 0 }
     }
 }
 
@@ -322,7 +342,15 @@ impl Session {
         self.inner.send(wire::ClientMsg::Chat { text: text.to_string() });
     }
 
-    /// Host only.
+    /// Picks this player's team (0..TEAM_COUNT): seated Home it is the home team, seated Away the
+    /// away team. Refused on the bench, outside the lobby phase and out of range. A new team clears
+    /// both seated players' Ready.
+    pub fn set_team(&self, team: u8) {
+        self.inner.send(wire::ClientMsg::Team { team });
+    }
+
+    /// Host only, in the lobby phase. Values out of range are clamped; a new team or pitch clears
+    /// both seated players' Ready.
     pub fn set_rules(&self, rules: Rules) {
         self.inner.send(wire::ClientMsg::Rules { rules });
     }

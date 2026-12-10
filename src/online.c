@@ -12,9 +12,12 @@
  *              too, and need no key.
  *   the opening picture, --place and --go-on hold the machine back by the clock and load or keep states: not used
  *              online (game.c).
+ *   --match    the room's teams and ground (match.c): its menus are played before the session starts, so the key
+ *              "match" can only refuse a machine whose match is not the host's, before the first frame.
  *
- * Escape (back to the launcher) and closing the window end the match for both players: the other machine is told,
- * both stop at the same frame and quit (exit 0). Escape or closing the window once more quits at once.
+ * Escape (back to the launcher) and closing the window end the match for both players: the other machine is told, both
+ * drain the match together and quit (exit 0). Escape or closing the window once more quits at once. Full time ends a
+ * --match the same way: when, after its result, the game goes back to its menu, which both machines see at the same frame.
  */
 #include "nsr.h"
 
@@ -57,10 +60,20 @@ static void pace_restore(void)
 static int width_get(char *out, int cap) { return snprintf(out, (size_t)cap, "own"); }
 static int width_apply(const char *value) { return !strcmp(value, "own"); }
 
+/* --match ran the menus before the session started: a machine cannot take another match from the host, only refuse. */
+static int match_get(char *out, int cap) { return snprintf(out, (size_t)cap, "%s", nsr_match_text()); }
+static int match_apply(const char *value)
+{
+    if (!strcmp(value, nsr_match_text())) return 1;
+    fprintf(stderr, "nsr: match refused: the host's match is %s, this one's %s\n", value, nsr_match_text());
+    return 0;
+}
+
 void nsr_online_keys(void)
 {
     if (!nes_netplay_session_register("pace", pace_get, pace_apply, pace_restore) ||
-        !nes_netplay_session_register("vw", width_get, width_apply, NULL))
+        !nes_netplay_session_register("vw", width_get, width_apply, NULL) ||
+        !nes_netplay_session_register("match", match_get, match_apply, NULL))
         fprintf(stderr, "nsr: the online session keys were not registered\n");
 }
 
@@ -96,10 +109,15 @@ static int SDLCALL filter(void *ctx, SDL_Event *e)
 
 void nsr_online_frame(void)
 {
-    static bool on;
-    if (on || !nes_netplay_active() || !SDL_WasInit(SDL_INIT_VIDEO)) return;
-    SDL_SetEventFilter(filter, NULL);
-    on = true;
+    static bool on, over;
+    if (!nes_netplay_active()) return;
+    if (!on && SDL_WasInit(SDL_INIT_VIDEO)) SDL_SetEventFilter(filter, NULL), on = true;
+    /* Both machines reach full time at the same frame, and both end the match there. */
+    if (!over && nsr_match_over()) {
+        over = true;
+        fprintf(stderr, "nsr: full time; the match ends for both players\n");
+        nes_netplay_request_quiesce();
+    }
 }
 #else
 bool nsr_online(void) { return false; }

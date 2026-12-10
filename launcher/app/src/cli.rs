@@ -9,7 +9,7 @@ Nekketsu-Soccer-Recomp.exe [--root DIR] [FILE.nes]
 Nekketsu-Soccer-Recomp.exe [--root DIR] --prepare FILE.nes
     Takes the file and compiles the game for this computer, without a window (exit code 0: done, 1: failed, 2: not the game).
 Nekketsu-Soccer-Recomp.exe [--root DIR] --netplay-selftest [--ticks N]
-    A LAN match on this computer through the lobby: two engines, N ticks (default 2700, 300 to 216000), their states compared.
+    Two LAN matches on this computer through the lobby (--match 0,1,0, then a mirror match on another pitch): two engines, N ticks each (default 2700, 300 to 216000), their states compared.
 --root DIR   the program folder (default: the folder of this program, or the environment variable NSR_ROOT)";
 
 pub const WEBVIEW_MISSING: &str = "Nekketsu Soccer Recomp needs the Microsoft Edge WebView2 Runtime, which is part of Windows 10 and 11. \

@@ -5,8 +5,8 @@ use crate::net::{self, ConnAddrs};
 use crate::util;
 use crate::wire::{ClientMsg, Hello, ServerMsg, WirePlan};
 use crate::{
-    ChatLine, Member, NetMode, Phase, RoomSnapshot, Rules, Seat, CHAT_HISTORY, MAX_CHAT_CHARS, MAX_INPUT_DELAY,
-    MAX_MEMBERS, MAX_NAME_CHARS, PROTOCOL_VERSION, SLOTS,
+    ChatLine, Member, NetMode, Phase, RoomSnapshot, Rules, Seat, CHAT_HISTORY, GROUND_COUNT, MAX_CHAT_CHARS,
+    MAX_INPUT_DELAY, MAX_MEMBERS, MAX_NAME_CHARS, PROTOCOL_VERSION, SLOTS, TEAM_COUNT,
 };
 use std::collections::{HashSet, VecDeque};
 use std::time::{Duration, Instant};
@@ -294,10 +294,11 @@ impl Room {
             ClientMsg::Pong { n } => self.pong(idx, n),
             ClientMsg::Seat { seat } => self.set_seat(idx, seat),
             ClientMsg::Ready { ready } => self.set_ready(idx, ready),
+            ClientMsg::Team { team } => self.set_team(idx, team),
             ClientMsg::Chat { text } => self.chat(idx, &text),
             ClientMsg::MatchOver { outcome } => self.match_over(idx, &outcome),
             ClientMsg::Leave => self.remove(idx, Departure::Left),
-            ClientMsg::Rules { rules } if is_host => self.set_rules(rules),
+            ClientMsg::Rules { rules } if is_host => self.set_rules(idx, rules),
             ClientMsg::Kick { member } if is_host => self.kick(member),
             ClientMsg::Kickoff if is_host => self.kickoff(),
             // The host's commands, from somebody else.
@@ -456,13 +457,58 @@ impl Room {
         self.push_chat(line);
     }
 
-    fn set_rules(&mut self, rules: Rules) {
-        let rules = clamp_rules(rules);
-        if self.phase == Phase::Countdown || rules == self.rules {
+    /// The host's rules, between matches only.
+    fn set_rules(&mut self, idx: usize, rules: Rules) {
+        if self.phase != Phase::Lobby {
             return;
         }
-        self.system(format!("The host changed the rules: {}.", describe_rules(&rules)));
-        self.rules = rules;
+        let who = self.members[idx].member.name.clone();
+        self.change_rules(clamp_rules(rules), &who);
+    }
+
+    /// A seated player's own team, between matches only.
+    fn set_team(&mut self, idx: usize, team: u8) {
+        if self.phase != Phase::Lobby || team >= TEAM_COUNT {
+            return;
+        }
+        let m = &self.members[idx].member;
+        let mut rules = self.rules.clone();
+        match m.seat {
+            Seat::Home => rules.home_team = team,
+            Seat::Away => rules.away_team = team,
+            Seat::Bench => return,
+        }
+        let who = m.name.clone();
+        self.change_rules(rules, &who);
+    }
+
+    /// Takes `rules` (within range) and says what changed. A new match (a team or the pitch)
+    /// clears the seated players' Ready: nobody kicks off into a match they did not see.
+    fn change_rules(&mut self, rules: Rules, who: &str) {
+        if rules == self.rules {
+            return;
+        }
+        let old = std::mem::replace(&mut self.rules, rules.clone());
+        if (old.mode, old.input_delay, old.remove_slowdown) != (rules.mode, rules.input_delay, rules.remove_slowdown) {
+            self.system(format!("The host changed the rules: {}.", describe_rules(&rules)));
+        }
+        if old.home_team != rules.home_team {
+            self.system(format!("{who} picked {} for Home.", team_name(rules.home_team)));
+        }
+        if old.away_team != rules.away_team {
+            self.system(format!("{who} picked {} for Away.", team_name(rules.away_team)));
+        }
+        if old.ground != rules.ground {
+            self.system(format!("{who} picked pitch {}.", rules.ground + 1));
+        }
+        if (old.home_team, old.away_team, old.ground) != (rules.home_team, rules.away_team, rules.ground) {
+            for o in &mut self.members {
+                if o.member.seat != Seat::Bench {
+                    o.member.ready = false;
+                }
+            }
+        }
+        self.dirty = true;
     }
 
     fn kick(&mut self, member: u32) {
@@ -482,7 +528,14 @@ impl Room {
         if !h.ready || !a.ready {
             return;
         }
-        let line = format!("Kickoff! {} (Home) vs {} (Away).", h.name, a.name);
+        let line = format!(
+            "Kickoff! {} (Home, {}) vs {} (Away, {}), pitch {}.",
+            h.name,
+            team_name(self.rules.home_team),
+            a.name,
+            team_name(self.rules.away_team),
+            self.rules.ground + 1
+        );
         self.phase = Phase::Countdown;
         self.countdown = Some(COUNTDOWN_FROM);
         self.countdown_at = Some(self.now + self.timing.countdown_step);
@@ -741,7 +794,22 @@ fn show_build(build: &str) -> &str {
 
 pub(crate) fn clamp_rules(mut rules: Rules) -> Rules {
     rules.input_delay = rules.input_delay.min(MAX_INPUT_DELAY);
+    rules.home_team = rules.home_team.min(TEAM_COUNT - 1);
+    rules.away_team = rules.away_team.min(TEAM_COUNT - 1);
+    rules.ground = rules.ground.min(GROUND_COUNT - 1);
     rules
+}
+
+/// Every value within its range.
+pub(crate) fn rules_in_range(rules: &Rules) -> bool {
+    clamp_rules(rules.clone()) == *rules
+}
+
+/// The game's names of its teams, in its menu order.
+const TEAM_NAMES: [&str; TEAM_COUNT as usize] = ["熱血高校", "七福学園高校", "死愚魔高校", "一本釣水産高校", "服部学園"];
+
+fn team_name(team: u8) -> &'static str {
+    TEAM_NAMES.get(usize::from(team)).copied().unwrap_or("?")
 }
 
 /// One line of text: control characters and runs of spaces become one space, invisible
@@ -991,7 +1059,7 @@ mod tests {
     fn only_the_host_sets_rules_kicks_and_kicks_off() {
         let mut h = Harness::new();
         h.two_ready_players();
-        let wild = Rules { mode: NetMode::Delay, input_delay: 42, remove_slowdown: false };
+        let wild = Rules { mode: NetMode::Delay, input_delay: 42, remove_slowdown: false, ..Rules::default() };
         h.msg(1, ClientMsg::Rules { rules: wild.clone() });
         h.msg(1, ClientMsg::Kick { member: 3 });
         h.msg(1, ClientMsg::Kickoff);
@@ -1001,10 +1069,92 @@ mod tests {
         assert_eq!(h.snapshot(1).members.len(), 3, "the host does not kick itself");
         h.msg(HOST, ClientMsg::Rules { rules: wild });
         let room = h.snapshot(1);
-        assert_eq!(room.rules, Rules { mode: NetMode::Delay, input_delay: MAX_INPUT_DELAY, remove_slowdown: false });
+        assert_eq!(
+            room.rules,
+            Rules { mode: NetMode::Delay, input_delay: MAX_INPUT_DELAY, remove_slowdown: false, ..Rules::default() }
+        );
         assert_eq!(last_line(&room), "The host changed the rules: delay, input delay 10 frames, console slowdown.");
+        assert!(member(&room, "Ryu").ready && member(&room, "Chun").ready, "the same match: still ready");
         h.msg(HOST, ClientMsg::Kickoff);
         assert_eq!(h.snapshot(1).phase, Phase::Countdown);
+    }
+
+    #[test]
+    fn the_players_pick_their_teams_and_the_host_the_pitch() {
+        let mut h = Harness::new();
+        h.two_ready_players();
+        let ready = |room: &RoomSnapshot| (member(room, "Ryu").ready, member(room, "Chun").ready);
+        let picked = |room: &RoomSnapshot| (room.rules.home_team, room.rules.away_team, room.rules.ground);
+        let ready_again = |h: &mut Harness| {
+            h.msg(1, ClientMsg::Ready { ready: true });
+            h.msg(2, ClientMsg::Ready { ready: true });
+        };
+
+        // Home picks the home team: both players have to say Ready again.
+        h.msg(1, ClientMsg::Team { team: 3 });
+        let room = h.snapshot(2);
+        assert_eq!((picked(&room), ready(&room)), ((3, 1, 0), (false, false)));
+        assert_eq!(last_line(&room), "Ryu picked 一本釣水産高校 for Home.");
+        // Away picks the away team; the same as Home's is fine.
+        ready_again(&mut h);
+        h.msg(2, ClientMsg::Team { team: 3 });
+        let room = h.snapshot(1);
+        assert_eq!((picked(&room), ready(&room)), ((3, 3, 0), (false, false)));
+        assert_eq!(last_line(&room), "Chun picked 一本釣水産高校 for Away.");
+
+        // Nothing new, out of range, or from the bench: ignored, and everybody stays ready.
+        ready_again(&mut h);
+        let lines = h.snapshot(1).chat.len();
+        h.msg(1, ClientMsg::Team { team: 3 });
+        h.msg(1, ClientMsg::Team { team: TEAM_COUNT });
+        h.msg(HOST, ClientMsg::Team { team: 2 });
+        let room = h.snapshot(1);
+        assert_eq!((picked(&room), ready(&room), room.chat.len()), ((3, 3, 0), (true, true), lines));
+
+        // The host picks the pitch, and may pick the teams too; values out of range are clamped.
+        h.msg(HOST, ClientMsg::Rules { rules: Rules { ground: 4, ..room.rules.clone() } });
+        let room = h.snapshot(1);
+        assert_eq!((picked(&room), ready(&room)), ((3, 3, 4), (false, false)));
+        assert_eq!(last_line(&room), "Ken picked pitch 5.");
+        h.msg(HOST, ClientMsg::Rules { rules: Rules { home_team: 0, away_team: 200, ground: 200, ..room.rules.clone() } });
+        let room = h.snapshot(1);
+        assert_eq!(picked(&room), (0, TEAM_COUNT - 1, GROUND_COUNT - 1));
+        let lines: Vec<&str> = room.chat.iter().rev().take(3).map(|line| line.text.as_str()).collect();
+        assert_eq!(lines, ["Ken picked pitch 6.", "Ken picked 服部学園 for Away.", "Ken picked 熱血高校 for Home."]);
+        // Net rules alone leave Ready alone.
+        ready_again(&mut h);
+        h.msg(HOST, ClientMsg::Rules { rules: Rules { input_delay: 5, ..room.rules.clone() } });
+        assert_eq!(ready(&h.snapshot(1)), (true, true));
+
+        // Once the countdown runs, the match is the one the players saw.
+        h.msg(HOST, ClientMsg::Kickoff);
+        h.msg(1, ClientMsg::Team { team: 1 });
+        h.msg(HOST, ClientMsg::Rules { rules: Rules { ground: 0, ..Rules::default() } });
+        let room = h.snapshot(1);
+        assert_eq!((room.phase, picked(&room), room.rules.input_delay), (Phase::Countdown, (0, TEAM_COUNT - 1, GROUND_COUNT - 1), 5));
+        for _ in 0..3 {
+            h.advance(Duration::from_secs(1));
+        }
+        let launches = h.launches();
+        assert_eq!(launches.len(), 2);
+        for (_, plan) in &launches {
+            assert_eq!(plan.rules, room.rules);
+        }
+        h.msg(2, ClientMsg::Team { team: 0 });
+        assert_eq!(picked(&h.snapshot(1)), (0, TEAM_COUNT - 1, GROUND_COUNT - 1), "nor during the match");
+    }
+
+    #[test]
+    fn rules_in_json() {
+        let json = serde_json::to_value(Rules::default()).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({"mode": "rollback", "inputDelay": 2, "removeSlowdown": true, "homeTeam": 0, "awayTeam": 1, "ground": 0})
+        );
+        // Without the match, the default one.
+        let older: Rules = serde_json::from_str(r#"{"mode": "delay", "inputDelay": 3, "removeSlowdown": false}"#).unwrap();
+        assert_eq!(older, Rules { mode: NetMode::Delay, input_delay: 3, remove_slowdown: false, ..Rules::default() });
+        assert_eq!(serde_json::to_value(ClientMsg::Team { team: 4 }).unwrap(), serde_json::json!({"t": "team", "team": 4}));
     }
 
     #[test]
@@ -1039,7 +1189,7 @@ mod tests {
         h.msg(HOST, ClientMsg::Kickoff);
         let room = h.snapshot(1);
         assert_eq!((room.phase, room.countdown), (Phase::Countdown, Some(3)));
-        assert_eq!(last_line(&room), "Kickoff! Ryu (Home) vs Chun (Away).");
+        assert_eq!(last_line(&room), "Kickoff! Ryu (Home, 熱血高校) vs Chun (Away, 七福学園高校), pitch 1.");
         h.advance(Duration::from_millis(999));
         assert_eq!(h.snapshot(1).countdown, Some(3));
         h.advance(Duration::from_millis(1));
