@@ -7,6 +7,12 @@
 
 static inline uint8_t nsr_peek(uint16_t a) { return cyc_mod_peek(a); }
 unsigned long nsr_frame(void);                       /* game.c: machine frames since the start */
+void nsr_back(void);                                 /* game.c: tell the launcher the player went back to it (Escape) */
+
+/* online.c: a match against another player over the network */
+bool nsr_online(void);                               /* a match is set up (NES_NETPLAY) or playing */
+void nsr_online_keys(void);                          /* what both machines must share; before the match starts */
+void nsr_online_frame(void);                         /* each frame: Escape and closing the window end the match for both */
 
 /* picture.c */
 bool nsr_sprites(const char *how);                   /* "all" or "console" */

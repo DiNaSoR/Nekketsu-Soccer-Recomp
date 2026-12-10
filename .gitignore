@@ -3,3 +3,6 @@
 /package/*.zip
 *.nes
 __pycache__/
+rom/
+/launcher/*/target/
+/launcher/app/gen/

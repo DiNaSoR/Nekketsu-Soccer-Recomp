@@ -6,6 +6,8 @@ What this program is made with
   TriCNES, inside NESRecomp              tricnes.txt (MIT)
   emu2413, by Mitsutaka Okazaki          emu2413.txt (MIT)
   recomp shared cores                    shared-cores.txt (MIT)
+  recomp-net, retcomm-rbengine           recomp-net.txt, retcomm-rbengine.txt (MIT): online matches
+  Tauri and other Rust crates            launcher-crates.txt (MIT, Apache 2.0 and others, each with its text): the launcher
   zlib                                   zlib.txt
   SDL 2                                  sdl2.txt (zlib)
   stb_image, stb_vorbis, by Sean Barrett public domain

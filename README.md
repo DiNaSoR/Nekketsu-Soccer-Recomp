@@ -62,8 +62,8 @@ whole file and still works; so does a copy without a header.
 | Flicker and disappearing characters | Removed | As on the original hardware |
 | Window | Window | Full screen |
 
-Also: volume, keyboard and gamepad buttons for two players. Every change is saved at once, in one window. There are no
-commands to type and no files to edit.
+Also: volume, keyboard and gamepad buttons for two players, and [online matches](#online-matches) against a friend. Every change is
+saved at once, in one window. There are no commands to type and no files to edit.
 
 | Widescreen 16:9 | Settings |
 |---|---|
@@ -83,7 +83,9 @@ https://github.com/user-attachments/assets/456a6bba-7cdb-448a-8677-d0571c7ef0b5
 You can play at once. The first time, the program also prepares the game for your computer in the background, which takes a few
 minutes. To remove the program, delete its folder.
 
-**Requirements:** Windows 10 or later, 64-bit. Nothing else has to be installed.
+**Requirements:** Windows 10 or later, 64-bit. Nothing else has to be installed. The launcher's window is drawn by Microsoft Edge
+WebView2, which comes with Windows 11 and an up-to-date Windows 10. Where it is missing, the Classic launcher opens instead, with
+every setting but without online rooms.
 
 **If Windows shows "Windows protected your PC":** the program is not signed with a paid certificate. Choose *More info*, then
 *Run anyway*, if you downloaded it from this page. The SHA-256 of the zip file is in the release notes.
@@ -97,16 +99,35 @@ minutes. To remove the program, delete its folder.
 | Shoot | X | X |
 | Start, pause | Enter | Start |
 | Select | \\ | Back |
-| Back to the settings (your place is kept) | Escape | |
+| Back to the launcher (your place is kept) | Escape | |
 | Full screen | F11 | |
 
 All buttons can be changed in the settings.
+
+## Online matches
+
+Two players, each with this program and their own copy of the game, can play each other over a network.
+
+1. One player opens **Online** and hosts a room. The room shows a short code and its addresses.
+2. On the same network, the room appears by itself in the other player's **Online** list. Otherwise, type its code or address.
+3. One player takes the **Home** seat (player 1), the other the **Away** seat (player 2). Both press **Ready**, and the host kicks off.
+
+Escape, or closing the game's window, ends the match for both players and brings both back to the room for a rematch.
+
+- Both players need the same version of the program.
+- **Rollback**, the default, keeps your own moves instant on a slow connection; **Delay** waits for both players' moves instead.
+- The room decides whether the hardware's slowdown is removed. The picture, smooth motion and the other settings stay each
+  player's own.
+- Windows asks once whether the program may use the network: allow it.
+- Over the internet, both players join the same virtual network (for example [Tailscale](https://tailscale.com) or
+  [ZeroTier](https://www.zerotier.com)) and type the host's address there.
 
 ## Questions
 
 **My file is refused.** It has to be exactly the [supported game](#supported-game), not its sequel. Translated, patched or otherwise changed files are not accepted.
 
-**Does my copy of the game leave my computer?** No. It is copied into the program's folder and used only there.
+**Does my copy of the game leave my computer?** No. It is copied into the program's folder and used only there. In an online
+match, only the buttons pressed travel between the two computers: each player needs their own copy.
 
 **Why is there a compiler inside?** The program is given away without any game code. Your computer makes that from your own copy.
 

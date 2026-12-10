@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """package.py --rom YOUR.nes [--build DIR] [--llvm DIR] [--no-zip] - the program as it is given away, without any part of the game.
 
-    Nekketsu-Soccer-Recomp.exe   the launcher and its settings window (src/launcher.c, src/settings.c)
+    Nekketsu-Soccer-Recomp.exe   the launcher: settings, controls and online rooms (launcher/app, launcher/lobby)
+    Nekketsu-Soccer-Recomp-Classic.exe   the first launcher and its settings window (src/launcher.c, src/settings.c)
     engine/       the program, without the game's code, and the picture it opens with (tools/intro.py)
     compiler/     NESRecomp and clang, with one header that holds all the compiled code needs
     licenses/     the terms of everything inside
@@ -12,7 +13,7 @@ The cartridge is only read for that search. Needs Python 3.11+ with numpy and Pi
 
 clang: the one of the Android NDK r29 (windows-x86_64), as in the 1.0 release; --llvm or NSR_LLVM may name another LLVM folder.
 """
-import argparse, glob, io, os, re, shutil, subprocess, sys, zipfile
+import argparse, glob, io, json, os, re, shutil, subprocess, sys, zipfile
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -33,6 +34,7 @@ def assemble(build, out, llvm):
     shutil.rmtree(out, ignore_errors=True)
     assert "game_cyc" not in open(os.path.join(build, "build.ninja"), encoding="utf-8").read(), "the program would hold the game's code"
     copy(out, os.path.join(build, NAME + ".exe"), NAME + ".exe")
+    copy(out, os.path.join(build, NAME + "-Classic.exe"), NAME + "-Classic.exe")
     copy(out, os.path.join(build, "nes_game.exe"), "engine", "NekketsuSoccer.exe")
     for dll in glob.glob(os.path.join(build, "*.dll")): copy(out, dll, "engine", os.path.basename(dll))
     intro.make(os.path.join(out, "engine", "intro.png"))
@@ -52,12 +54,43 @@ def assemble(build, out, llvm):
     cores = os.path.join(NES, "external", "shared-cores")
     for source, name in ((os.path.join(NES, "LICENSE"), "nesrecomp.txt"), (os.path.join(NES, "PERMISSIONS.md"), "nesrecomp-permissions.md"), (os.path.join(runner, "cyc", "LICENSE.TriCNES"), "tricnes.txt"),
                          (os.path.join(runner, "cyc", "vendor", "emu2413", "LICENSE"), "emu2413.txt"), (os.path.join(cores, "recomp-persistence-core", "third_party", "zlib", "LICENSE"), "zlib.txt"),
-                         (os.path.join(runner, "external", "SDL2", "COPYING.txt"), "sdl2.txt"), (os.path.join(llvm, "NOTICE"), "llvm.txt")): copy(out, source, "licenses", name)
+                         (os.path.join(runner, "external", "SDL2", "COPYING.txt"), "sdl2.txt"), (os.path.join(llvm, "NOTICE"), "llvm.txt"),
+                         (os.path.join(NES, "lib", "recomp-net", "LICENSE"), "recomp-net.txt"), (os.path.join(NES, "lib", "retcomm-rbengine", "LICENSE"), "retcomm-rbengine.txt")): copy(out, source, "licenses", name)
+    crates(os.path.join(out, "licenses", "launcher-crates.txt"))
     with open(os.path.join(out, "licenses", "shared-cores.txt"), "w", encoding="utf-8") as f:
         for core in ("audio", "diagnostics", "input", "mod", "persistence", "presentation"):
             d = os.path.join(cores, "recomp-%s-core" % core)
             for t in [os.path.join(d, "LICENSE"), os.path.join(d, "LICENSE-SCOPE.md")] + sorted(glob.glob(os.path.join(d, "LICENSES", "*MIT*"))):
                 f.write("==== recomp-%s-core: %s ====\n\n%s\n\n" % (core, os.path.basename(t), open(t, encoding="utf-8").read()))
+
+
+def crates(path):
+    """The Rust crates inside the launcher (what it uses on Windows x64), with their terms as each crate gives them."""
+    meta = json.loads(subprocess.run(["cargo", "metadata", "--format-version", "1", "--locked", "--filter-platform", "x86_64-pc-windows-msvc",
+                                      "--manifest-path", os.path.join(ROOT, "launcher", "app", "Cargo.toml")], capture_output=True, check=True).stdout)
+    packages, nodes = {p["id"]: p for p in meta["packages"]}, {n["id"]: n for n in meta["resolve"]["nodes"]}
+    used, todo = set(), [meta["resolve"]["root"]]
+    while todo:                                                                 # normal dependencies only: no build tools, no tests
+        for d in nodes[todo.pop()]["deps"]:
+            if d["pkg"] not in used and any(k["kind"] is None for k in d["dep_kinds"]):
+                used.add(d["pkg"]); todo.append(d["pkg"])
+    rows, texts, bare = [], {}, []
+    for p in sorted((packages[i] for i in used if packages[i]["source"]), key=lambda p: (p["name"], p["version"])):
+        rows.append("%-34s %-12s %s" % (p["name"], p["version"], p["license"] or "see its licence file"))
+        folder, found = os.path.dirname(p["manifest_path"]), False
+        for name in sorted(os.listdir(folder)):
+            if re.match(r"(?i)(licen[cs]e|copying|notice|copyright|unlicense)", name) and os.path.isfile(os.path.join(folder, name)):
+                text = open(os.path.join(folder, name), encoding="utf-8", errors="replace").read().strip()
+                texts.setdefault(text, []).append("%s %s (%s)" % (p["name"], p["version"], name))
+                found = True
+        if not found:
+            bare.append("%s %s: %s, source and terms at %s" % (p["name"], p["version"], p["license"], p["repository"] or "https://crates.io/crates/" + p["name"]))
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write("The launcher, Nekketsu-Soccer-Recomp.exe, is made with these Rust crates.\n\n%s\n" % "\n".join(rows))
+        if bare:
+            f.write("\nThese crates carry no licence text of their own; their terms are those named, in their source:\n%s\n" % "\n".join(bare))
+        for text, owners in texts.items():
+            f.write("\n\n==== %s ====\n\n%s\n" % (", ".join(owners), text))
 
 
 # ---- the search ----
@@ -93,7 +126,7 @@ def scan(folder, rom):
     roms = [(data[16:] if data[:4] == b"NES\x1a" else data,)]
     roms = [(r[0], np.unique(grams(r[0]))) for r in roms]
     bad, count = [], 0
-    others = {"clang.exe", "llvm.txt", "SDL2.dll", "libwinpthread-1.dll"}                     # made by others, long before
+    others = {"clang.exe", "llvm.txt", "launcher-crates.txt", "SDL2.dll", "libwinpthread-1.dll"}                     # made by others, long before
     who = [w.encode() for w in {os.environ.get("USERNAME", ""), *subprocess.run(["git", "config", "user.email"], cwd=ROOT, capture_output=True, text=True).stdout.split()} if len(w) > 3]
     for path in sorted(glob.glob(folder + "/**/*", recursive=True)):
         name = os.path.basename(path)

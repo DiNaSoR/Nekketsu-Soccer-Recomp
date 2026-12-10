@@ -10,6 +10,8 @@ game: you need your own copy of the [supported game](README.md#supported-game) t
   The 1.0 release was built with MSVC 14.43 (Visual Studio 17.13).
 - [Python](https://www.python.org/) 3.11 or later; for the package also `pip install numpy pillow`
 - [Git](https://git-scm.com/)
+- [Rust](https://rustup.rs) (stable, with its MSVC toolchain) for the launcher. Without it, `build.ps1 -NoLauncher` builds the engine
+  and the Classic launcher only.
 - For the package only: the [Android NDK r29](https://developer.android.com/ndk/downloads), whose `clang.exe` compiles the
   player's copy of the game on the player's own computer. Any LLVM folder with `bin\clang.exe` and `bin\libwinpthread-1.dll` can be
   given instead (`--llvm`); the 1.0 release has the NDK r29's.
@@ -24,7 +26,8 @@ cd Nekketsu-Soccer-Recomp
 python tools\package.py --rom C:\path\to\your-copy.nes
 ```
 
-`build.ps1` builds in `build\`: the engine (`nes_game.exe`), the launcher (`Nekketsu-Soccer-Recomp.exe`) and NESRecomp itself.
+`build.ps1` builds in `build\`: the engine (`nes_game.exe`), the launcher (`Nekketsu-Soccer-Recomp.exe`, from `launcher\app`), the
+Classic launcher (`Nekketsu-Soccer-Recomp-Classic.exe`) and NESRecomp itself.
 NESRecomp translates your copy into C there, in `build\cycle-nes_game\generated\`, only to learn where the hooks of `game.toml` are;
 that code is not compiled into the programs. You can open `build\Nekketsu-Soccer-Recomp.exe` directly to test without packaging
 (it runs `nes_game.exe` beside it and skips background native compilation when `compiler\clang.exe` is absent). `package.py` puts
@@ -32,9 +35,22 @@ everything together as the release has it, in `package\out\Nekketsu-Soccer-Recom
 and then searches the folder for any piece of your copy and for your user name. Open `Nekketsu-Soccer-Recomp.exe` there and choose
 your copy, as with the release.
 
-The programs built from this source do what the 1.0 release does. One difference: 1.0 also declared one hook site in `game.toml`
-that it never used, which is left out here. So the game compiled on a player's computer gets another name, and a package built
-from this source compiles it once more on its first start instead of using what 1.0 compiled.
+The programs built from this source do what the 1.0 release does, and also play online matches. One difference: 1.0 also declared
+one hook site in `game.toml` that it never used, which is left out here. So the game compiled on a player's computer gets another
+name, and a package built from this source compiles it once more on its first start instead of using what 1.0 compiled.
+
+## Testing online matches
+
+```powershell
+.\tools\netplay_loopback.ps1 -Rom C:\path\to\your-copy.nes          # two engines on this PC: the same game, frame by frame?
+.\tools\netplay_loopback.ps1 -Rom C:\path\to\your-copy.nes -LatencyMs 40 -JitterMs 10 -LossPct 2
+.\build\Nekketsu-Soccer-Recomp.exe --netplay-selftest               # the same, through the launcher's own rooms
+cargo test --manifest-path launcher\lobby\Cargo.toml                # the rooms
+```
+
+Two launchers on one PC can also play each other: open `build\Nekketsu-Soccer-Recomp.exe` twice, host a room in one and join it
+from the other (rooms on the same PC appear in the list too). Both players of a match need byte-identical engines: every build
+of `nes_game.exe` is another one.
 
 ## What is where
 
@@ -45,9 +61,12 @@ from this source compiles it once more on its first start instead of using what 
 | `src/pace.c` | matches without the hardware's slowdown |
 | `src/overlay.c` | frame rate and timing over the picture (F3) |
 | `src/native.c` | loads the game as compiled on the player's computer |
-| `src/launcher.c`, `src/settings.*` | the program people open: choosing their copy, the settings window, compiling in the background |
+| `src/online.c` | online matches: what both computers must share, leaving a match |
+| `launcher/app` | the program people open (Tauri, Rust): choosing their copy, settings, controls, online rooms, compiling in the background; `ui/` is its window |
+| `launcher/lobby` | online rooms on the network: finding them, seats, chat, and how a match starts |
+| `src/launcher.c`, `src/settings.*` | the Classic launcher: the same without online rooms, for a PC whose WebView2 is missing |
 | `game.toml`, `cycle_seeds.txt` | what NESRecomp needs to know of the game: where the hooks are, where code starts (addresses only) |
-| `tools/` | build, package, and the two small generators they use |
+| `tools/` | build, package, the online test (`netplay_loopback.ps1`), and the two small generators they use |
 | `third_party/nesrecomp` | [NESRecomp](https://github.com/mstan/nesrecomp), as a Git submodule, unchanged |
 
 ## Licence

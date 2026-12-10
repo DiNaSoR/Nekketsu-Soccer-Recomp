@@ -1,7 +1,8 @@
 /* game.c - what Nekketsu Soccer Recomp adds to the NESRecomp runner: its options, the opening picture,
  * the original 4:3 picture, the way back to the settings window, and the place kept when the game is left.
  *
- * The picture (picture.c, pitch.c, overlay.c) and the pace (pace.c) are set by the options below.
+ * The picture (picture.c, pitch.c, overlay.c) and the pace (pace.c) are set by the options below; a match against
+ * another player over the network (online.c) has no opening picture and keeps no place.
  */
 #include "cyc_host_extras.h"
 #include "nsr.h"
@@ -98,6 +99,9 @@ static const uint32_t *four_by_three(const uint32_t *picture, int *width, int *h
 static bool option(void *ctx, const char *name, const char *value)
 {
     (void)ctx;
+    /* Online both machines start the game at its first frame, by no clock, and keep nothing (online.c). */
+    if ((!strcmp(name, "--place") || !strcmp(name, "--intro") || !strcmp(name, "--go-on")) && nsr_online())
+        return fprintf(stderr, "nsr: %s is not used online\n", name), true;
     if (!strcmp(name, "--place")) return snprintf(s_place, sizeof s_place, "%s", value) < (int)sizeof s_place;
     if (!strcmp(name, "--intro")) return intro_open(value);
     if (!strcmp(name, "--go-on")) return s_go_on = true;
@@ -106,7 +110,7 @@ static bool option(void *ctx, const char *name, const char *value)
          : !strcmp(name, "--view") ? nsr_view(value) : !strcmp(name, "--overlay") && nsr_overlay(value);
 }
 
-static void frame_begin(void *ctx) { (void)ctx; nsr_overlay_frame_begin(); }
+static void frame_begin(void *ctx) { (void)ctx; nsr_online_frame(); nsr_overlay_frame_begin(); }
 static void frame_end(void *ctx)
 {
     char err[256];
@@ -118,7 +122,14 @@ static void frame_end(void *ctx)
     s_go_on = false;
 }
 
-/* Escape leaves the game for the window with the settings (settings.c); leaving keeps the place, whichever way. */
+/* Escape leaves the game for the window with the settings (settings.c); leaving keeps the place, whichever way.
+ * During an online match the window gives the game no event: online.c takes Escape and the window's closing. */
+void nsr_back(void)
+{
+    HANDLE back = OpenEventW(EVENT_MODIFY_STATE, FALSE, L"Local\\Nekketsu Soccer Recomp settings");
+    if (back) SetEvent(back), CloseHandle(back);
+}
+
 static void event(void *ctx, const void *e, int player)
 {
     const SDL_Event *ev = e;
@@ -130,8 +141,7 @@ static void event(void *ctx, const void *e, int player)
     }
     nsr_overlay_event(e);
     if (ev->type == SDL_KEYDOWN && ev->key.keysym.scancode == SDL_SCANCODE_ESCAPE) {
-        HANDLE back = OpenEventW(EVENT_MODIFY_STATE, FALSE, L"Local\\Nekketsu Soccer Recomp settings");
-        if (back) SetEvent(back), CloseHandle(back);
+        nsr_back();
         SDL_PushEvent(&(SDL_Event){ .type = SDL_QUIT });
     }
     if (ev->type == SDL_QUIT && s_place[0] && !cyc_state_save_file(s_place, err, sizeof err)) fprintf(stderr, "%s\n", err);
@@ -153,6 +163,6 @@ static const CycHostExtras EXTRAS = {
 const CycHostExtras *cyc_host_extras(void)
 {
     static bool once;
-    if (!once) { once = true; nsr_sprites("all"); nsr_pace("steady"); }
+    if (!once) { once = true; nsr_sprites("all"); nsr_pace("steady"); nsr_online_keys(); }
     return &EXTRAS;
 }

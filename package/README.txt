@@ -19,18 +19,38 @@ Play
 ----
 Keyboard: arrows move, Z passes, X shoots, Enter starts and pauses, \ selects.
 Gamepad:  D-pad or left stick moves, A passes, X shoots, Start starts and pauses, Back selects.
-Escape comes back to the settings, and the game goes on where you left off. F11 switches full screen.
+Escape comes back to the launcher, and CONTINUE goes on where you left off. F11 switches full screen.
+The launcher itself also works with the keyboard or a gamepad: arrows or D-pad move, Enter or A chooses, Escape or B goes back.
 
 
 Settings
 --------
-The first window has them all, and saves every change at once. Without a change, the picture is the original's (4:3).
+SETTINGS and CONTROLS in the launcher have them all, and save every change at once. Without a change, the picture is the
+original's (4:3).
 
 Shape               Original 4:3; or 16:9, 21:9 and 32:9, which show more of the pitch
 Smooth motion       Off; on, players and the view also move between the game's own steps
 Remove slowdown     On; off, matches slow down as on the original hardware
 Remove flicker      On; off, characters flicker and disappear as on the original hardware
 Also: window or full screen, volume, keyboard and gamepad buttons for two players.
+
+
+Online
+------
+Two players, each with this program and their own copy of the game, can play each other over a network.
+1. One opens ONLINE and hosts a room. The room shows a short code and its addresses.
+2. On the same network the room appears in the other player's ONLINE list by itself; otherwise type its code or address.
+3. One takes the HOME seat (player 1), the other AWAY (player 2). Both press READY, and the host kicks off.
+Escape, or closing the game's window, ends the match for both players, and both come back to the room.
+
+Both players need the same version of this program. Rollback (the default) keeps your own moves instant on a slow connection;
+Delay waits for both players' moves. The room decides whether the slowdown is removed; everything else stays your own.
+Windows asks once whether the program may use the network: allow it. Over the internet, both players join the same virtual
+network (for example Tailscale or ZeroTier) and type the host's address there. Only the buttons pressed travel over the
+network: each player needs their own copy of the game.
+
+If the launcher's window cannot open (Microsoft Edge WebView2 is missing), Nekketsu-Soccer-Recomp-Classic.exe opens instead:
+every setting, no online rooms.
 
 
 Rights

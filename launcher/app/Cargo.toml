@@ -1,0 +1,53 @@
+[package]
+name = "nekketsu-soccer-launcher"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.80"
+description = "The launcher of Nekketsu Soccer Recomp: the player's cartridge, the settings, offline play and the LAN netplay lobby"
+license = "PolyForm-Noncommercial-1.0.0"
+publish = false
+build = "build.rs"
+
+[[bin]]
+name = "Nekketsu-Soccer-Recomp"
+path = "src/main.rs"
+
+[features]
+# Plain `cargo build --release` embeds the frontend (ui/) and serves it from inside the program.
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.10"
+sha2 = "0.10"
+nsr_lobby = { path = "../lobby" }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Console",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Controls_Dialogs",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# No path of the builder's machine in the program: dependencies' panic messages carry their source paths
+# (%USERPROFILE%\.cargo\registry\...). Build the release with them mapped, e.g. in PowerShell:
+#   $env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$env:USERPROFILE\.cargo=cargo" + [char]0x1f +
+#       "--remap-path-prefix=$env:USERPROFILE\.rustup=rustup" + [char]0x1f + "--remap-path-prefix=$repo=nsr"
+#   cargo build --release
+# (CARGO_ENCODED_RUSTFLAGS takes paths with spaces; RUSTFLAGS does not.) `strip` drops the symbols and the PDB path.
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
