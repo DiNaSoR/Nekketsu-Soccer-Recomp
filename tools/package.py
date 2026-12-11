@@ -38,24 +38,28 @@ def assemble(build, out, llvm):
     copy(out, os.path.join(build, "nes_game.exe"), "engine", "NekketsuSoccer.exe")
     for dll in glob.glob(os.path.join(build, "*.dll")): copy(out, dll, "engine", os.path.basename(dll))
     intro.make(os.path.join(out, "engine", "intro.png"))
-    copy(out, os.path.join(build, "nesrecomp-host", "NESRecomp.exe"), "compiler", "NESRecomp.exe")
-    copy(out, os.path.join(build, "vcruntime140.dll"), "compiler", "vcruntime140.dll")
-    for f in ("clang.exe", "libwinpthread-1.dll"): copy(out, os.path.join(llvm, "bin", f), "compiler", f)
-    for f in ("game.toml", "cycle_seeds.txt"): copy(out, os.path.join(ROOT, f), "compiler", f)
-    stubs = os.path.join(build, "stubs")
-    os.makedirs(stubs, exist_ok=True)
-    for h, text in (("stdio.h", "typedef struct FILE FILE;\n"), ("stdlib.h", ""), ("string.h", "void *memcpy(void *, const void *, __SIZE_TYPE__);\nvoid *memset(void *, int, __SIZE_TYPE__);\n")):
-        open(os.path.join(stubs, h), "w").write("#pragma once\n#include <stddef.h>\n" + text)
     runner = os.path.join(NES, "runner")
-    subprocess.run([os.path.join(llvm, "bin", "clang.exe")] + facts.FLAGS.split() + ["-I" + stubs] + ["-I" + d for d in (os.path.join(runner, "cyc"), os.path.join(runner, "include"), os.path.join(NES, "common"))]
-                   + ["-E", "-P", "-dD", os.path.join(runner, "cyc", "cyc_recomp.h"), "-o", os.path.join(out, "compiler", "cyc_recomp.h")], check=True)
+    if llvm:
+        copy(out, os.path.join(build, "nesrecomp-host", "NESRecomp.exe"), "compiler", "NESRecomp.exe")
+        copy(out, os.path.join(build, "vcruntime140.dll"), "compiler", "vcruntime140.dll")
+        for f in ("clang.exe", "libwinpthread-1.dll"): copy(out, os.path.join(llvm, "bin", f), "compiler", f)
+        for f in ("game.toml", "cycle_seeds.txt"): copy(out, os.path.join(ROOT, f), "compiler", f)
+        stubs = os.path.join(build, "stubs")
+        os.makedirs(stubs, exist_ok=True)
+        for h, text in (("stdio.h", "typedef struct FILE FILE;\n"), ("stdlib.h", ""), ("string.h", "void *memcpy(void *, const void *, __SIZE_TYPE__);\nvoid *memset(void *, int, __SIZE_TYPE__);\n")):
+            open(os.path.join(stubs, h), "w").write("#pragma once\n#include <stddef.h>\n" + text)
+        subprocess.run([os.path.join(llvm, "bin", "clang.exe")] + facts.FLAGS.split() + ["-I" + stubs] + ["-I" + d for d in (os.path.join(runner, "cyc"), os.path.join(runner, "include"), os.path.join(NES, "common"))]
+                       + ["-E", "-P", "-dD", os.path.join(runner, "cyc", "cyc_recomp.h"), "-o", os.path.join(out, "compiler", "cyc_recomp.h")], check=True)
     copy(out, os.path.join(ROOT, "package", "README.txt"), "README.txt")
-    for f in ("README.txt", "winpthreads.txt"): copy(out, os.path.join(ROOT, "licenses", f), "licenses", f)
+    copy(out, os.path.join(ROOT, "licenses", "README.txt"), "licenses", "README.txt")
+    if llvm: copy(out, os.path.join(ROOT, "licenses", "winpthreads.txt"), "licenses", "winpthreads.txt")
     cores = os.path.join(NES, "external", "shared-cores")
-    for source, name in ((os.path.join(NES, "LICENSE"), "nesrecomp.txt"), (os.path.join(NES, "PERMISSIONS.md"), "nesrecomp-permissions.md"), (os.path.join(runner, "cyc", "LICENSE.TriCNES"), "tricnes.txt"),
-                         (os.path.join(runner, "cyc", "vendor", "emu2413", "LICENSE"), "emu2413.txt"), (os.path.join(cores, "recomp-persistence-core", "third_party", "zlib", "LICENSE"), "zlib.txt"),
-                         (os.path.join(runner, "external", "SDL2", "COPYING.txt"), "sdl2.txt"), (os.path.join(llvm, "NOTICE"), "llvm.txt"),
-                         (os.path.join(NES, "lib", "recomp-net", "LICENSE"), "recomp-net.txt"), (os.path.join(NES, "lib", "retcomm-rbengine", "LICENSE"), "retcomm-rbengine.txt")): copy(out, source, "licenses", name)
+    lics = [(os.path.join(NES, "LICENSE"), "nesrecomp.txt"), (os.path.join(NES, "PERMISSIONS.md"), "nesrecomp-permissions.md"), (os.path.join(runner, "cyc", "LICENSE.TriCNES"), "tricnes.txt"),
+            (os.path.join(runner, "cyc", "vendor", "emu2413", "LICENSE"), "emu2413.txt"), (os.path.join(cores, "recomp-persistence-core", "third_party", "zlib", "LICENSE"), "zlib.txt"),
+            (os.path.join(runner, "external", "SDL2", "COPYING.txt"), "sdl2.txt"),
+            (os.path.join(NES, "lib", "recomp-net", "LICENSE"), "recomp-net.txt"), (os.path.join(NES, "lib", "retcomm-rbengine", "LICENSE"), "retcomm-rbengine.txt")]
+    if llvm: lics.append((os.path.join(llvm, "NOTICE"), "llvm.txt"))
+    for source, name in lics: copy(out, source, "licenses", name)
     crates(os.path.join(out, "licenses", "launcher-crates.txt"))
     with open(os.path.join(out, "licenses", "shared-cores.txt"), "w", encoding="utf-8") as f:
         for core in ("audio", "diagnostics", "input", "mod", "persistence", "presentation"):
@@ -127,7 +131,10 @@ def scan(folder, rom):
     roms = [(r[0], np.unique(grams(r[0]))) for r in roms]
     bad, count = [], 0
     others = {"clang.exe", "llvm.txt", "launcher-crates.txt", "SDL2.dll", "libwinpthread-1.dll"}                     # made by others, long before
-    who = [w.encode() for w in {os.environ.get("USERNAME", ""), *subprocess.run(["git", "config", "user.email"], cwd=ROOT, capture_output=True, text=True).stdout.split()} if len(w) > 3]
+    user = os.environ.get("USERNAME", "")
+    names = {os.environ.get("USERPROFILE", ""), *subprocess.run(["git", "config", "user.email"], cwd=ROOT, capture_output=True, text=True).stdout.split()}
+    if len(user) > 3 and user.lower() not in {"user", "admin", "owner", "guest", "runner"}: names.add(user)
+    who = [w.encode() for w in names if len(w) > 3]
     for path in sorted(glob.glob(folder + "/**/*", recursive=True)):
         name = os.path.basename(path)
         if path.startswith(os.path.join(folder, "game")): continue                  # the player's own, once chosen (the package is made without)
@@ -176,20 +183,23 @@ def main():
     p.add_argument("--rom", required=True, help="your own copy of the game, only for the search")
     p.add_argument("--build", default=os.path.join(ROOT, "build"))
     p.add_argument("--llvm", default=os.environ.get("NSR_LLVM") or ndk)
+    p.add_argument("--no-compiler", action="store_true", help="portable package without compiler/clang (plays via interpreter)")
     p.add_argument("--no-zip", action="store_true")
     a = p.parse_args()
-    if not os.path.exists(os.path.join(a.llvm, "bin", "clang.exe")): sys.exit("no clang: give --llvm an LLVM folder (the Android NDK r29's llvm/prebuilt/windows-x86_64)")
+    llvm = None if a.no_compiler else a.llvm
+    if llvm is not None and not os.path.exists(os.path.join(llvm, "bin", "clang.exe")): sys.exit("no clang: give --llvm an LLVM folder (or --no-compiler for a portable package without native recompile)")
     out = os.path.join(ROOT, "package", "out", NAME)
-    assemble(a.build, out, a.llvm)
+    assemble(a.build, out, llvm)
     count, bad = scan(out, a.rom)
     print("\n".join(bad) or "%d files searched: nothing of the game, nothing of the builder" % count)
     if bad: sys.exit(1)
     if not a.no_zip:
-        zip_path = os.path.join(ROOT, "package", NAME + "-1.0.zip")
+        zip_name = NAME + ("-Portable.zip" if a.no_compiler else "-1.0.zip")
+        zip_path = os.path.join(ROOT, "package", zip_name)
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             for f in sorted(glob.glob(out + "/**/*", recursive=True)):
                 if os.path.isfile(f): z.write(f, os.path.join(NAME, os.path.relpath(f, out)))
-        print("%s: %.0f MB" % (zip_path, os.path.getsize(zip_path) / 1e6))
+        print("%s: %.1f MB" % (zip_path, os.path.getsize(zip_path) / 1e6))
 
 
 if __name__ == "__main__": main()

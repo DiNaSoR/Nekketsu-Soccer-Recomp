@@ -7,13 +7,12 @@
     "title": {
       "file": "title.ogg",
       "kind": "music",
-      "duration": 102.4,
+      "duration": 122.119771,
       "loop": true,
-      "loopStart": 12.8,
-      "loopEnd": 102.4,
+      "loopStart": 0.0,
+      "loopEnd": 122.119771,
       "volume": 0.7,
-      "bpm": 150,
-      "description": "Title theme: hot-blooded 8-bit anthem in D major, 150 BPM. 8-bar intro (bars 0-7), then a 56-bar loop (bars 8-63) that ends on a V7 fill back into the main phrase."
+      "description": "Title theme: KunioKun by dragonarab, normalized to -16 LUFS and encoded to Ogg Opus."
     },
     "lobby": {
       "file": "lobby.ogg",
