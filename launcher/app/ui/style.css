@@ -34,6 +34,7 @@
   --u: 4px;
   --pad-x: 28px;
   --gap: 16px;
+  --footer-h: 42px;
 }
 
 @media (max-width: 1060px), (max-height: 700px) {
@@ -141,7 +142,11 @@ html:not(.art-locker-room) .scene--locker {
   inset: 0;
   background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.035) 0 2px, transparent 2px 14px);
 }
-.parallax { position: absolute; inset: -3%; transform: translate3d(var(--px, 0px), var(--py, 0px), 0) scale(1.02); transition: transform 0.9s cubic-bezier(.2, .7, .2, 1); }
+.art-keyart .scene--title { bottom: var(--footer-h); }
+.parallax { position: absolute; inset: calc(-7px - 0.5vh) calc(-12px - 1vw); display: flex; transform: translate3d(var(--px, 0px), var(--py, 0px), 0); transition: transform 0.9s cubic-bezier(.2, .7, .2, 1); }
+.parallax .scene-img { position: static; width: auto; max-width: 100%; object-position: right center; }
+/* On wider-than-art windows extend only the empty left sky and pitch, not the player or ball. */
+.art-keyart .parallax::before { content: ""; flex: 1; margin-right: -2px; background: url("assets/img/keyart.webp") left center / max(220%, 170vh) 100% no-repeat; transform: scaleX(-1); }
 .art-keyart .parallax { animation: drift 26s ease-in-out infinite alternate; }
 @keyframes drift { from { translate: -0.8% 0.4%; } to { translate: 0.8% -0.4%; } }
 .flood { position: absolute; inset: 0; mix-blend-mode: screen; }
@@ -236,7 +241,7 @@ body.ready #app { visibility: visible; }
   display: flex;
   align-items: center;
   gap: 14px;
-  height: 42px;
+  height: var(--footer-h);
   padding: 0 var(--pad-x);
   font-size: 13px;
   color: var(--muted);
@@ -689,7 +694,7 @@ body.tv-zoom #scenes .scene--room, body.tv-zoom #scr-first {
 .props { position: absolute; z-index: 3; left: 2.5vw; bottom: 1vh; width: min(30vw, 400px); aspect-ratio: 1100 / 700; pointer-events: none; }
 .prop-console { position: absolute; z-index: 2; left: 0; bottom: 0; width: 100%; height: auto; display: none; filter: drop-shadow(0 18px 16px rgba(0, 0, 0, 0.65)); }
 .prop-console.on { display: block; }
-.prop-cart { position: absolute; z-index: 1; left: 48.3%; bottom: 66%; width: 43%; translate: -50% 0; animation: cart-bob 2.6s ease-in-out infinite; }
+.prop-cart { position: absolute; z-index: 1; left: 48.6%; bottom: 70.4%; width: 39%; translate: -50% 0; animation: cart-bob 2.6s ease-in-out infinite; }
 .prop-cart img { display: none; width: 100%; height: auto; filter: drop-shadow(0 14px 10px rgba(0, 0, 0, 0.55)); }
 .prop-cart img.on { display: block; }
 .prop-cart-px { display: none; --u: 5px; }
@@ -781,7 +786,7 @@ html.art-crt-room body.drop-hover .prop-cart img { filter: drop-shadow(0 0 22px 
 .logo-img { display: none; width: min(42vw, 580px); max-height: 38vh; height: auto; object-fit: contain; object-position: left top; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.6)); transition: width 0.45s cubic-bezier(.2, .8, .2, 1); }
 #scr-home.attract .logo-img { width: min(46vw, 640px); max-height: 46vh; }
 .art-logo .title-logo { margin-left: -1vw; }
-/* Now and then a glint runs over the chrome lettering, as on an arcade title. */
+/* Now and then a glint runs over the lettering, as on an arcade title. */
 .art-logo .title-logo { position: relative; }
 .art-logo .title-logo::after {
   content: "";
@@ -1891,6 +1896,216 @@ html:not(.art-vs-burst) .vs-bg::after { content: ""; position: absolute; inset: 
   .vs-band { gap: 12px; padding: 0 18px; }
   .vs-jp { font-size: 24px; }
 }
+/* ---------- Ters Network launch splash & bottom-right badge ---------- */
+
+#ters-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  cursor: pointer;
+  background: radial-gradient(ellipse 75% 65% at 50% 48%, #24154e 0%, #0d0822 54%, #03020a 100%);
+  opacity: 0;
+  transition: opacity 0.65s cubic-bezier(.4, 0, .2, 1);
+}
+#ters-splash[hidden] { display: none; }
+#ters-splash.in { opacity: 1; }
+#ters-splash.out { opacity: 0; pointer-events: none; }
+#ters-splash.fast { transition-duration: 0.24s; }
+
+.ters-rays {
+  position: absolute;
+  width: 150vmax;
+  height: 150vmax;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 206, 84, 0.11) 0deg 6deg, transparent 6deg 24deg);
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.35) 36%, transparent 66%);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.35) 36%, transparent 66%);
+  opacity: 0;
+  animation: ters-rays-in 2.8s ease-out forwards, ters-rays-spin 26s linear infinite;
+}
+.ters-glow {
+  position: absolute;
+  width: min(76vw, 860px);
+  height: min(44vh, 380px);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 202, 74, 0.36) 0%, rgba(124, 68, 224, 0.22) 45%, transparent 72%);
+  filter: blur(22px);
+  opacity: 0;
+  animation: ters-glow-in 2.6s cubic-bezier(.2, .8, .2, 1) forwards;
+}
+
+.ters-sparks { position: absolute; inset: 0; pointer-events: none; }
+.ters-sparks i {
+  position: absolute;
+  bottom: 18%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #ffe999;
+  box-shadow: 0 0 12px 3px rgba(255, 204, 72, 0.85);
+  opacity: 0;
+  animation: ters-spark 2.4s ease-out forwards;
+}
+.ters-sparks i:nth-child(1) { left: 24%; animation-delay: 0.25s; }
+.ters-sparks i:nth-child(2) { left: 33%; bottom: 26%; width: 4px; height: 4px; animation-delay: 0.45s; }
+.ters-sparks i:nth-child(3) { left: 42%; bottom: 22%; animation-delay: 0.15s; }
+.ters-sparks i:nth-child(4) { left: 51%; bottom: 16%; width: 6px; height: 6px; animation-delay: 0.55s; }
+.ters-sparks i:nth-child(5) { left: 60%; bottom: 24%; width: 4px; height: 4px; animation-delay: 0.3s; }
+.ters-sparks i:nth-child(6) { left: 69%; bottom: 20%; animation-delay: 0.65s; }
+.ters-sparks i:nth-child(7) { left: 76%; bottom: 28%; width: 4px; height: 4px; animation-delay: 0.4s; }
+.ters-sparks i:nth-child(8) { left: 47%; bottom: 30%; width: 3px; height: 3px; animation-delay: 0.75s; }
+
+.ters-stage {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  transition: transform 0.65s cubic-bezier(.4, 0, .2, 1);
+}
+#ters-splash.out .ters-stage { transform: scale(1.045); }
+
+.ters-mark {
+  position: relative;
+  width: min(62vw, 660px);
+  aspect-ratio: 3 / 1;
+  opacity: 0;
+  transform: scale(0.84) translateY(18px);
+  filter: brightness(1.85) blur(8px) drop-shadow(0 0 18px rgba(255, 204, 72, 0.2));
+  animation: ters-enter 0.95s cubic-bezier(.16, 1, .3, 1) 0.08s forwards, ters-float 2.8s ease-in-out 1.03s infinite alternate;
+}
+.ters-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.ters-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  -webkit-mask: url("assets/img/ters-logo.webp") center / contain no-repeat;
+  mask: url("assets/img/ters-logo.webp") center / contain no-repeat;
+  overflow: hidden;
+}
+.ters-sheen::after {
+  content: "";
+  position: absolute;
+  top: -35%;
+  bottom: -35%;
+  left: -45%;
+  width: 34%;
+  background: linear-gradient(108deg, transparent 0%, rgba(255, 250, 224, 0.2) 32%, rgba(255, 255, 255, 0.92) 50%, rgba(255, 220, 120, 0.25) 68%, transparent 100%);
+  transform: skewX(-22deg);
+  animation: ters-sweep 1.05s cubic-bezier(.4, 0, .2, 1) 0.82s both;
+}
+
+.ters-rule {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(44vw, 420px);
+  opacity: 0;
+  transform: translateY(8px);
+  animation: ters-rule-in 0.7s cubic-bezier(.2, .8, .2, 1) 0.62s forwards;
+}
+.ters-rule span {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 212, 102, 0.75), transparent);
+}
+.ters-rule b {
+  font: 700 13px/1 var(--ui);
+  letter-spacing: 0.42em;
+  padding-left: 0.42em;
+  color: #ffe7a3;
+  text-shadow: 0 0 14px rgba(255, 200, 72, 0.55);
+}
+
+@keyframes ters-enter {
+  0%   { opacity: 0; transform: scale(0.84) translateY(18px); filter: brightness(1.85) blur(8px) drop-shadow(0 0 12px rgba(255, 204, 72, 0.2)); }
+  65%  { opacity: 1; filter: brightness(1.14) blur(0px) drop-shadow(0 0 38px rgba(255, 204, 72, 0.68)) drop-shadow(0 18px 34px rgba(0, 0, 0, 0.85)); }
+  100% { opacity: 1; transform: scale(1) translateY(0); filter: brightness(1) blur(0px) drop-shadow(0 0 26px rgba(255, 200, 72, 0.48)) drop-shadow(0 18px 34px rgba(0, 0, 0, 0.88)); }
+}
+@keyframes ters-float {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-4px); }
+}
+@keyframes ters-sweep {
+  from { left: -45%; opacity: 0.9; }
+  to   { left: 135%; opacity: 0.9; }
+}
+@keyframes ters-rays-in {
+  0%   { opacity: 0; transform: scale(0.75); }
+  50%  { opacity: 1; }
+  100% { opacity: 0.85; transform: scale(1); }
+}
+@keyframes ters-rays-spin { to { rotate: 360deg; } }
+@keyframes ters-glow-in {
+  0%   { opacity: 0; transform: scale(0.65); }
+  45%  { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 0.85; transform: scale(1); }
+}
+@keyframes ters-rule-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 0.92; transform: translateY(0); }
+}
+@keyframes ters-spark {
+  0%   { opacity: 0; transform: translateY(18px) scale(0.5); }
+  25%  { opacity: 0.95; }
+  100% { opacity: 0; transform: translateY(-120px) scale(1.1); }
+}
+
+/* Clickable bottom-right Ters badge inside the footer */
+.ters-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 2px 8px 2px 12px;
+  margin-left: 4px;
+  border: 0;
+  border-left: 1px solid rgba(255, 215, 110, 0.24);
+  border-radius: 6px;
+  background: transparent;
+  color: #ffe399;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.16s ease, filter 0.16s ease, background-color 0.16s ease;
+}
+.ters-badge img {
+  display: block;
+  height: 28px;
+  width: auto;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 8px rgba(255, 200, 72, 0.25));
+  transition: filter 0.16s ease;
+}
+.ters-badge-url {
+  font: 700 11.5px/1 var(--ui);
+  letter-spacing: 0.06em;
+  color: rgba(255, 231, 163, 0.8);
+  transition: color 0.16s ease;
+}
+.ters-badge:hover, .ters-badge:focus-visible {
+  transform: translateY(-1px);
+  background: rgba(255, 208, 92, 0.12);
+}
+.ters-badge:hover img, .ters-badge:focus-visible img {
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.75)) drop-shadow(0 0 14px rgba(255, 210, 88, 0.75));
+}
+.ters-badge:hover .ters-badge-url, .ters-badge:focus-visible .ters-badge-url { color: #fff4cf; }
+
+@media (max-width: 1060px), (max-height: 700px) {
+  .ters-badge { height: 28px; padding: 2px 6px 2px 10px; gap: 6px; }
+  .ters-badge img { height: 23px; }
+  .ters-badge-url { font-size: 10.5px; }
+}
+
 /* ---------- less motion ---------- */
 
 @media (prefers-reduced-motion: reduce) {
@@ -1900,5 +2115,6 @@ html:not(.art-vs-burst) .vs-bg::after { content: ""; position: absolute; inset: 
     transition: none !important;
     scroll-behavior: auto !important;
   }
-  #wipe { display: none !important; }
+  #wipe, .ters-rays, .ters-sparks, .ters-sheen { display: none !important; }
+  .ters-mark, .ters-rule { opacity: 1 !important; transform: none !important; filter: none !important; }
 }

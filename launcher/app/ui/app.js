@@ -571,7 +571,7 @@
 
   /* The cartridge waits on the tatami beside the painted console, and goes into its slot (both measured on the
    * painting, in its 1920-wide pixels: the bottom centre of the cartridge, and the middle of the slot's opening). */
-  const CART_REST = { x: 905, y: 885, w: 190 }, CART_SLOT = { x: 1188, y: 764, w: 186 };
+  const CART_REST = { x: 905, y: 885, w: 190 }, CART_SLOT = { x: 1185, y: 766, w: 146 };
 
   function placeCart(map) {
     const m = map || roomMap();
@@ -2464,6 +2464,7 @@
     $('#menu').addEventListener('focusin', help);
     $('#menu').addEventListener('mouseover', help);
     $('#open-root').addEventListener('click', () => quietly(call('open_folder', { what: 'root' })));
+    $('#ters-badge').addEventListener('click', () => quietly(call('open_url', { url: 'https://ters.co' })));
     $('#run-hide').addEventListener('click', () => closeOverlay($('#ov-running')));
 
     $$('#seg-full button').forEach((b) => b.addEventListener('click', () => {
@@ -2571,6 +2572,58 @@
     }, 1200);
   }
 
+  /* Superior launch splash for Ters Network (شبكة ترس): fade in, glint, fade out; any click/key/pad skips. */
+  function playTersSplash(onFadeOut) {
+    const el = $('#ters-splash');
+    if (!el) {
+      if (onFadeOut) onFadeOut();
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      let closing = false, done = false, timer = 0, padRaf = 0;
+      const finish = (fast) => {
+        if (closing) return;
+        closing = true;
+        clearTimeout(timer);
+        cancelAnimationFrame(padRaf);
+        window.removeEventListener('keydown', onKey, true);
+        el.removeEventListener('pointerdown', onSkip);
+        if (onFadeOut) onFadeOut();
+        if (fast) el.classList.add('fast');
+        el.classList.remove('in');
+        el.classList.add('out');
+        setTimeout(() => {
+          if (done) return;
+          done = true;
+          el.hidden = true;
+          el.className = '';
+          resolve();
+        }, still.matches ? 20 : fast ? 260 : 680);
+      };
+      const onSkip = () => finish(true);
+      const onKey = (e) => {
+        if (QUIET_KEYS.test(e.key)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        finish(true);
+      };
+      const pollPad = () => {
+        if (closing) return;
+        const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter((p) => p && p.connected) : [];
+        if (pads.some((p) => p.buttons && p.buttons.some((b) => b && b.pressed))) { finish(true); return; }
+        padRaf = requestAnimationFrame(pollPad);
+      };
+      el.className = '';
+      el.hidden = false;
+      void el.offsetWidth;
+      el.classList.add('in');
+      el.addEventListener('pointerdown', onSkip);
+      window.addEventListener('keydown', onKey, true);
+      padRaf = requestAnimationFrame(pollPad);
+      timer = setTimeout(() => finish(false), still.matches ? 900 : 2550);
+    });
+  }
+
   async function boot() {
     if (!window.__TAURI__) {
       try {
@@ -2629,21 +2682,27 @@
 
     S.booted = true;
     const first = !status || status.rom === 'missing' ? 'first-run' : S.room ? 'room' : SCREENS[mock.start] ? mock.start : 'home';
+    const wantSplash = !window.__NSR_MOCK__ || mock.scenario === 'splash';
     loadMedia(first);
+    const reveal = () => {
+      document.body.classList.add('ready');
+      if (S.room) {
+        trackResult(null, S.room);
+        seatMoves(S.room);
+      }
+      go(first, { instant: true, attract: first === 'home' && !mock.menu });
+      if (first === 'home') {
+        crtOn();
+        AU.sfx('power-on', { gain: 0.5 });
+      }
+      if (S.room) phaseChange(null, S.room);
+    };
+    const splash = wantSplash ? playTersSplash(reveal) : Promise.resolve();
     if (A) await Promise.race([A.ready, sleep(400)]);
     if (window.NSR_STADIUM) window.NSR_STADIUM.start();
+    if (wantSplash) await splash;
+    else reveal();
     requestAnimationFrame(padFrame);
-    document.body.classList.add('ready');
-    if (S.room) {
-      trackResult(null, S.room);
-      seatMoves(S.room);
-    }
-    go(first, { instant: true, attract: first === 'home' && !mock.menu });
-    if (first === 'home') {
-      crtOn();
-      AU.sfx('power-on', { gain: 0.5 });
-    }
-    if (S.room) phaseChange(null, S.room);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

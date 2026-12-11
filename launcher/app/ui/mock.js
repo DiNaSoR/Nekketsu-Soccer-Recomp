@@ -25,7 +25,7 @@
   'use strict';
   if (window.__TAURI__) return;
 
-  const SCENARIOS = ['first-run', 'first-run-ok', 'home', 'menu', 'settings', 'controls', 'browse', 'room-host', 'room-guest', 'room-teams', 'countdown',
+  const SCENARIOS = ['splash', 'first-run', 'first-run-ok', 'home', 'menu', 'settings', 'controls', 'browse', 'room-host', 'room-guest', 'room-teams', 'countdown',
     'playing', 'final-whistle', 'full-time'];
   const scenario = SCENARIOS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home';
   window.addEventListener('hashchange', () => location.reload());
@@ -593,6 +593,10 @@
     open_folder: (a) => {
       need(a.what === 'root' || a.what === 'diagnostics', 'open_folder: what must be root or diagnostics');
       console.info('[mock] would open', a.what === 'root' ? status.root : status.root + '\\diagnostics');
+    },
+    open_url: (a) => {
+      need(a.url === 'https://ters.co' || a.url === 'https://ters.co/', 'open_url: unsupported url');
+      console.info('[mock] would open URL', a.url);
     },
     quit: () => {
       setTimeout(() => {

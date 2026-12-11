@@ -1,145 +1,145 @@
 {
-  "generated": "Nekketsu Soccer Recomp launcher art (original, AI-assisted; see launcher/MEDIA.md)",
+  "generated": "Nekketsu Soccer Recomp launcher art (supplied and AI-assisted illustrations; see launcher/MEDIA.md)",
   "files": {
     "keyart.webp": {
       "width": 1920,
       "height": 1088,
       "alpha": false,
-      "bytes": 326636,
-      "notes": "Print-style title illustration. The launcher captain volleys a black-and-white ball on the right, with open blue sky for the logo and dark turf beneath the menu. The ball and boots are inset for the title screen's cover crop and parallax."
+      "bytes": 2321888,
+      "notes": "The supplied, revised title.jpg with the red-headband captain, ball and stadium. The full frame is scaled to 1920x1080 and edge-padded by four pixels above and below for the launcher canvas; lossless WebP."
     },
     "crt-room.webp": {
       "width": 1920,
       "height": 1088,
       "alpha": false,
-      "bytes": 283166,
-      "notes": "1990 Japanese game room at night. The CRT screen is a flat, evenly lit blue rounded rectangle; \"screen\" is its pixel rect in this 1920x1088 image (outer edge incl. anti-aliased rim; \"inner\" is the largest fully blue rect, \"radius\" the approximate corner radius; the sides bulge slightly like a real CRT). \"screenPct\" is the outer rect in % of the image for responsive layouts.",
+      "bytes": 380810,
+      "notes": "Club game room at sunset. The wall poster, pennant and two tabletop cartridge labels use crops of the revised title.jpg. The screen and inner safe area are measured in image pixels.",
       "screen": {
-        "x": 934,
-        "y": 290,
-        "w": 491,
-        "h": 291,
-        "radius": 44,
-        "color": "#065dfb",
+        "x": 929,
+        "y": 291,
+        "w": 489,
+        "h": 286,
+        "radius": 30,
+        "color": "#016dfb",
         "inner": {
-          "x": 951,
-          "y": 300,
-          "w": 457,
-          "h": 271
+          "x": 943,
+          "y": 310,
+          "w": 461,
+          "h": 256
         }
       },
       "screenPct": {
-        "left": 48.646,
-        "top": 26.654,
-        "width": 25.573,
-        "height": 26.746
+        "left": 48.385,
+        "top": 26.746,
+        "width": 25.469,
+        "height": 26.287
       }
     },
     "stadium-night.webp": {
       "width": 1920,
       "height": 1088,
       "alpha": false,
-      "bytes": 337678,
-      "notes": "Floodlit stadium at night seen from the players' tunnel, crowd with flags, glowing scoreboard (lamp dots only, no digits). Online browser background."
+      "bytes": 576036,
+      "notes": "Online browser: dusk stadium viewed from a corner flag; cobalt stands and ivory floodlights."
     },
     "locker-room.webp": {
       "width": 1920,
       "height": 1088,
       "alpha": false,
-      "bytes": 197544,
-      "notes": "Locker room before a match: blue lockers, bench with towels/boots/ball, chalkboard with X/O tactics, warm dusk light. Room background; centre kept calm."
+      "bytes": 437318,
+      "notes": "Waiting room: teal lockers, a ball on the bench, red and gold shirts and a tactics board in the evening light."
     },
     "vs-burst.webp": {
       "width": 1920,
       "height": 1088,
       "alpha": false,
-      "bytes": 627490,
-      "notes": "VS splash: red left half vs cobalt right half, flames meet lightning at the centre (impact flash at ~50%/50%), radial speed lines, halftone. No characters, no text."
+      "bytes": 444866,
+      "notes": "Match intro: vermilion and blue speed lines converge on a central ivory flash. No baked-in lettering."
     },
     "logo.webp": {
       "width": 1400,
       "height": 760,
       "alpha": true,
-      "bytes": 175022,
-      "notes": "Title logo: \"NEKKETSU\" / \"SOCCER\" with \"RECOMP\" on a red ribbon and a red 熱血 hanko stamp. Spelling verified (visual + OCR). Transparent background.",
-      "transparentPct": 34.1
+      "bytes": 100822,
+      "notes": "Spot-ink NEKKETSU / SOCCER lettering, navy RECOMP pennant and a vertical red seal. Transparent outside the wordmark.",
+      "transparentPct": 41.7
     },
     "cartridge.webp": {
       "width": 800,
       "height": 900,
       "alpha": true,
-      "bytes": 157452,
-      "notes": "Generic matte cobalt/ivory retro cartridge (original shape, gold edge contacts, no brand marks or text) with vibrant v2.1 SD/chibi soccer-brawl front label illustration.",
-      "transparentPct": 19.3
+      "bytes": 81118,
+      "notes": "Cobalt and ivory cartridge with the red-headband captain kicking on its label, cropped from the revised title.jpg. Gold contacts sit at the bottom of the cutout.",
+      "transparentPct": 12.4
     },
     "console.webp": {
       "width": 1100,
       "height": 700,
       "alpha": true,
-      "bytes": 80660,
-      "notes": "Generic 8-bit console (original design), top cartridge slot with dust flap, front-left 3/4 view. \"slot\" is the bbox in px of the dark slot opening (for a cartridge-insert animation).",
-      "transparentPct": 35.8,
+      "bytes": 95740,
+      "notes": "Ivory and blue illustrated top-loader, viewed from the front left. Slot bounds enclose the dark opening.",
+      "transparentPct": 33.7,
       "slot": {
-        "x": 330,
-        "y": 172,
-        "w": 402,
-        "h": 95
+        "x": 318,
+        "y": 154,
+        "w": 433,
+        "h": 107
       }
     },
     "controller.webp": {
       "width": 1300,
       "height": 800,
       "alpha": true,
-      "bytes": 102626,
-      "notes": "Generic corded gamepad (original design), top-down. \"buttons\" gives centres in px of this image: dpad (centre, cross bbox w/h, r = half its width), up/down/left/right (centres of the four cross arms), select and start (pill centres + size), b (left red) and a (right red, higher) with diameter d and radius r.",
-      "transparentPct": 46.0,
+      "bytes": 101482,
+      "notes": "Top-down ivory and cobalt pad with a looping cable. Button centres refer to this finished image in pixels.",
+      "transparentPct": 44.8,
       "buttons": {
         "dpad": {
-          "x": 304,
-          "y": 488,
-          "w": 219,
+          "x": 299,
+          "y": 468,
+          "w": 216,
           "h": 218,
-          "r": 110
+          "r": 108
         },
         "up": {
           "x": 299,
-          "y": 419
+          "y": 397
         },
         "down": {
-          "x": 301,
-          "y": 561
+          "x": 299,
+          "y": 542
         },
         "left": {
-          "x": 230,
-          "y": 491
+          "x": 226,
+          "y": 468
         },
         "right": {
           "x": 373,
-          "y": 492
+          "y": 468
         },
         "select": {
-          "x": 589,
-          "y": 541,
-          "w": 96,
-          "h": 68
+          "x": 581,
+          "y": 520,
+          "w": 99,
+          "h": 69
         },
         "start": {
-          "x": 696,
-          "y": 540,
-          "w": 97,
-          "h": 67
+          "x": 690,
+          "y": 520,
+          "w": 98,
+          "h": 70
         },
         "b": {
-          "x": 894,
-          "y": 531,
-          "d": 125,
-          "r": 62
+          "x": 889,
+          "y": 508,
+          "d": 120,
+          "r": 60
         },
         "a": {
-          "x": 1065,
-          "y": 462,
-          "d": 126,
-          "r": 63
+          "x": 1061,
+          "y": 439,
+          "d": 124,
+          "r": 62
         }
       }
     },
@@ -147,104 +147,104 @@
       "width": 700,
       "height": 1000,
       "alpha": true,
-      "bytes": 115732,
-      "notes": "Original v2.1 SD/chibi early-90s manga referee with puffed rosy cheeks blowing a brass whistle, right arm raised high (countdown overlay). Cleanly anchored at mid-thigh along the bottom edge.",
-      "transparentPct": 45.0
+      "bytes": 93858,
+      "notes": "Moustached match referee with a brass whistle and a raised hand. A bottom-anchored, transparent print-style cutout.",
+      "transparentPct": 48.8
     },
     "trophy.webp": {
       "width": 700,
       "height": 900,
       "alpha": true,
-      "bytes": 116352,
-      "notes": "Gold school tournament trophy with red/white ribbons, blank plaque (full-time banner).",
-      "transparentPct": 43.7
+      "bytes": 100756,
+      "notes": "Gold soccer-ball cup with red and ivory streamers and a blank plaque, for the full-time banner.",
+      "transparentPct": 40.1
     },
     "captain-0.webp": {
       "width": 800,
       "height": 1100,
       "alpha": true,
-      "bytes": 175998,
-      "notes": "Captain of 熱血高校 Nekketsu (menu order 0): chestnut spikes, yellow/red headband and red lightning jersey. Three-quarter portrait facing right, fist against chest, off-hand on hip, shorts anchored to the bottom. Character reference for the title illustration.",
-      "transparentPct": 39.0
+      "bytes": 130328,
+      "notes": "Nekketsu: supplied captain.png, with its own alpha. Red headband, swept brown hair and red-and-white kit; the waist is anchored to the bottom for the lobby and VS overlays.",
+      "transparentPct": 35.3
     },
     "captain-1.webp": {
       "width": 800,
       "height": 1100,
       "alpha": true,
-      "bytes": 147276,
-      "notes": "Captain of 七福学園高校 Shichifuku (menu order 1, v2.1 SD/chibi): jolly stout goalkeeper, laughing crescent eyes, emerald/gold padded kit with golden lucky bell charm, goalie gloves giving thumbs-up while hugging a soccer ball. 3/4 waist/upper-shorts-up facing right, anchored flush at bottom edge.",
-      "transparentPct": 35.0
+      "bytes": 146040,
+      "notes": "Shichifuku: smiling emerald-and-gold goalkeeper with raised mitts. A bottom-anchored, transparent print-style cutout.",
+      "transparentPct": 34.0
     },
     "captain-2.webp": {
       "width": 800,
       "height": 1100,
       "alpha": true,
-      "bytes": 152708,
-      "notes": "Captain of 死愚魔高校 Shiguma (menu order 2, v2.1 SD/chibi): spiky twin-crest violet-black hair, smug smirk, tiny cheek scar, purple/charcoal vertical-striped kit with popped collar, white taped fists. 3/4 waist/upper-shorts-up facing right, anchored flush at bottom edge.",
-      "transparentPct": 39.7
+      "bytes": 151060,
+      "notes": "Shiguma: violet-striped rival pressing a taped fist into his palm. A bottom-anchored, transparent print-style cutout.",
+      "transparentPct": 46.6
     },
     "captain-3.webp": {
       "width": 800,
       "height": 1100,
       "alpha": true,
-      "bytes": 155598,
-      "notes": "Captain of 一本釣水産高校 Ipponzuri (menu order 3, v2.1 SD/chibi): sun-tanned cheerful tough midfielder, knotted white fisherman's towel headband, navy/white horizontal-striped kit with fish patch, soccer ball on shoulder. 3/4 waist/upper-shorts-up facing right, anchored flush at bottom edge.",
-      "transparentPct": 33.4
+      "bytes": 150364,
+      "notes": "Ipponzuri: striped marine-school captain with a towel headband and a ball tucked under his arm. A bottom-anchored, transparent print-style cutout.",
+      "transparentPct": 37.9
     },
     "captain-4.webp": {
       "width": 800,
       "height": 1100,
       "alpha": true,
-      "bytes": 165274,
-      "notes": "Captain of 服部学園 Hattori (menu order 4, v2.1 SD/chibi): cool ninja-academy captain, intense eyes over midnight-navy half-mask, streaming crimson scarf, dark-indigo kit with white shinobi arm wraps, two-finger ninja hand pose. 3/4 waist/upper-shorts-up facing right, anchored flush at bottom edge.",
-      "transparentPct": 33.5
+      "bytes": 145570,
+      "notes": "Hattori: navy-clad captain with a crimson scarf and white forearm wraps. A bottom-anchored, transparent print-style cutout.",
+      "transparentPct": 36.6
     },
     "crest-0.webp": {
       "width": 512,
       "height": 512,
       "alpha": true,
-      "bytes": 68462,
-      "notes": "Embroidered patch for 熱血高校 Nekketsu: flame + 熱. Kanji verified.",
-      "transparentPct": 43.5
+      "bytes": 31678,
+      "notes": "Printed school shield: flame and the typeset kanji 熱.",
+      "transparentPct": 40.2
     },
     "crest-1.webp": {
       "width": 512,
       "height": 512,
       "alpha": true,
-      "bytes": 73498,
-      "notes": "Embroidered patch for 七福学園高校 Shichifuku: treasure ship (takarabune) + 福. Kanji verified.",
-      "transparentPct": 42.9
+      "bytes": 36930,
+      "notes": "Printed school shield: treasure ship and the typeset kanji 福.",
+      "transparentPct": 39.6
     },
     "crest-2.webp": {
       "width": 512,
       "height": 512,
       "alpha": true,
-      "bytes": 60558,
-      "notes": "Embroidered patch for 死愚魔高校 Shiguma: horned skull + 魔. Kanji verified.",
-      "transparentPct": 44.6
+      "bytes": 27460,
+      "notes": "Printed school shield: horned skull and the typeset kanji 魔.",
+      "transparentPct": 40.3
     },
     "crest-3.webp": {
       "width": 512,
       "height": 512,
       "alpha": true,
-      "bytes": 62468,
-      "notes": "Embroidered patch for 一本釣水産高校 Ipponzuri: leaping sea bream + hook + 釣. Kanji verified.",
-      "transparentPct": 44.2
+      "bytes": 30926,
+      "notes": "Printed school shield: fish and hook and the typeset kanji 釣.",
+      "transparentPct": 41.3
     },
     "crest-4.webp": {
       "width": 512,
       "height": 512,
       "alpha": true,
-      "bytes": 63424,
-      "notes": "Embroidered patch for 服部学園 Hattori: shuriken + crescent + 忍. Kanji verified.",
-      "transparentPct": 42.7
+      "bytes": 26860,
+      "notes": "Printed school shield: star and crescent and the typeset kanji 忍.",
+      "transparentPct": 41.2
     },
     "pitch-0.webp": {
       "width": 768,
       "height": 512,
       "alpha": false,
-      "bytes": 15752,
-      "notes": "Grass しば (cursor order 0). Pixel art: 192x128 art pixels scaled x4 nearest-neighbour (every art pixel is a 4x4 block), lossless. Halfway line, centre spot and part of the centre circle. Scale further only by integers with image-rendering: pixelated.",
+      "bytes": 13794,
+      "notes": "Grass (cursor order 0). Printed terrain with centre markings, quantized at 192x128 and scaled 4x nearest-neighbour; lossless.",
       "crisp": true,
       "colors": 16
     },
@@ -252,8 +252,8 @@
       "width": 768,
       "height": 512,
       "alpha": false,
-      "bytes": 14950,
-      "notes": "Dirt つち (cursor order 1). Pixel art: 192x128 art pixels scaled x4 nearest-neighbour (every art pixel is a 4x4 block), lossless. Halfway line, centre spot and part of the centre circle. Scale further only by integers with image-rendering: pixelated.",
+      "bytes": 16990,
+      "notes": "Dirt (cursor order 1). Printed terrain with centre markings, quantized at 192x128 and scaled 4x nearest-neighbour; lossless.",
       "crisp": true,
       "colors": 16
     },
@@ -261,8 +261,8 @@
       "width": 768,
       "height": 512,
       "alpha": false,
-      "bytes": 10566,
-      "notes": "Sand すな (cursor order 2). Pixel art: 192x128 art pixels scaled x4 nearest-neighbour (every art pixel is a 4x4 block), lossless. Halfway line, centre spot and part of the centre circle. Scale further only by integers with image-rendering: pixelated.",
+      "bytes": 14000,
+      "notes": "Sand (cursor order 2). Printed terrain with centre markings, quantized at 192x128 and scaled 4x nearest-neighbour; lossless.",
       "crisp": true,
       "colors": 16
     },
@@ -270,17 +270,17 @@
       "width": 768,
       "height": 512,
       "alpha": false,
-      "bytes": 17656,
-      "notes": "Rocky つまずきいし (cursor order 3). Pixel art: 192x128 art pixels scaled x4 nearest-neighbour (every art pixel is a 4x4 block), lossless. Halfway line, centre spot and part of the centre circle. Scale further only by integers with image-rendering: pixelated.",
+      "bytes": 12272,
+      "notes": "Rocky (cursor order 3). Printed terrain with centre markings, quantized at 192x128 and scaled 4x nearest-neighbour; lossless.",
       "crisp": true,
-      "colors": 18
+      "colors": 16
     },
     "pitch-4.webp": {
       "width": 768,
       "height": 512,
       "alpha": false,
-      "bytes": 15010,
-      "notes": "Concrete コンクリート (cursor order 4). Pixel art: 192x128 art pixels scaled x4 nearest-neighbour (every art pixel is a 4x4 block), lossless. Halfway line, centre spot and part of the centre circle. Scale further only by integers with image-rendering: pixelated.",
+      "bytes": 17414,
+      "notes": "Concrete (cursor order 4). Printed terrain with centre markings, quantized at 192x128 and scaled 4x nearest-neighbour; lossless.",
       "crisp": true,
       "colors": 16
     },
@@ -288,11 +288,19 @@
       "width": 768,
       "height": 512,
       "alpha": false,
-      "bytes": 14326,
-      "notes": "Ice こおり (cursor order 5). Pixel art: 192x128 art pixels scaled x4 nearest-neighbour (every art pixel is a 4x4 block), lossless. Halfway line, centre spot and part of the centre circle. Scale further only by integers with image-rendering: pixelated.",
+      "bytes": 12826,
+      "notes": "Ice (cursor order 5). Printed terrain with centre markings, quantized at 192x128 and scaled 4x nearest-neighbour; lossless.",
       "crisp": true,
       "colors": 16
+    },
+    "ters-logo.webp": {
+      "width": 1200,
+      "height": 400,
+      "alpha": true,
+      "bytes": 60016,
+      "notes": "Ters Network (شبكة ترس) studio logo: launch splash and clickable bottom-right badge (https://ters.co).",
+      "transparentPct": 58.5
     }
   },
-  "totalBytes": 3733882
+  "totalBytes": 5759222
 }

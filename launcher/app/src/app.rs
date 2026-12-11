@@ -368,6 +368,15 @@ async fn open_folder(shared: Shd<'_>, what: String) -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn open_url(url: String) -> Result<(), String> {
+    let target = match url.trim() {
+        "https://ters.co" | "https://ters.co/" => "https://ters.co",
+        _ => return Err(format!("Unsupported link \"{url}\".")),
+    };
+    std::process::Command::new("explorer.exe").arg(target).spawn().map(drop).map_err(|e| format!("The link cannot be opened: {e}"))
+}
+
+#[tauri::command]
 async fn quit(app: AppHandle) -> Result<(), String> {
     app.exit(0);
     Ok(())
@@ -501,6 +510,7 @@ pub fn run(root: PathBuf, file: Option<OsString>) -> i32 {
             lobby_kick,
             lobby_kickoff,
             open_folder,
+            open_url,
             quit,
         ])
         .setup(move |app| setup(app, setup_shared, data))
