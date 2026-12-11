@@ -56,6 +56,8 @@ pub(crate) enum ClientMsg {
     Kick { member: u32 },
     Kickoff,
     MatchOver { outcome: String },
+    /// Raw engine UDP datagram (base64) tunneled over TCP when direct UDP to the host is blocked.
+    Game { session_id: u32, data: String },
     Pong { n: u32 },
     Leave,
 }
@@ -68,8 +70,19 @@ pub(crate) enum ServerMsg {
     Refused { reason: String },
     Room { room: RoomSnapshot },
     Launch { plan: WirePlan },
+    /// Raw engine UDP datagram (base64) relayed from the other seated player over TCP.
+    Game { session_id: u32, data: String },
     Ping { n: u32 },
     Bye { reason: String },
+}
+
+/// Host bridge details for matches across NAT or LAN: each player's launcher bridges its local
+/// engine on `127.0.0.1` to the host's UDP `port` (authenticated by `key`), with TCP fallback.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct WireRelay {
+    pub port: u16,
+    pub key: u64,
 }
 
 /// A seated player's part of a match; the member turns it into a [`crate::LaunchPlan`].
@@ -81,6 +94,8 @@ pub(crate) struct WirePlan {
     pub slots: u8,
     pub bind: String,
     pub peer: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relay: Option<WireRelay>,
     pub rules: Rules,
 }
 

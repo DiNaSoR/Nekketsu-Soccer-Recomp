@@ -40,6 +40,7 @@ use std::io;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 use std::sync::mpsc::Sender;
 
+mod bridge;
 mod code;
 mod discovery;
 mod net;
@@ -55,7 +56,8 @@ mod tests;
 
 /// Bumped whenever the wire protocol changes; a mismatch is refused with a readable reason.
 /// 2: the rules carry the match (teams and pitch), and members pick their team.
-pub const PROTOCOL_VERSION: u32 = 2;
+/// 3: host UDP bridge with automatic TCP fallback for NAT and port-forwarded rooms.
+pub const PROTOCOL_VERSION: u32 = 3;
 /// UDP port rooms announce themselves on.
 pub const DISCOVERY_PORT: u16 = 47_777;
 /// TCP port of a room's lobby, unless the host picks another.
@@ -367,7 +369,7 @@ impl Session {
 
     /// This member's engine exited; `outcome` is shown to the room ("full time", "connection lost"...).
     pub fn match_over(&self, outcome: &str) {
-        self.inner.send(wire::ClientMsg::MatchOver { outcome: outcome.to_string() });
+        self.inner.match_over(outcome);
     }
 
     /// Leaves the room (`Closed { reason: "You left the room." }` follows). The host's leave closes

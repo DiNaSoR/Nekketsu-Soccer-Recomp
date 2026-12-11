@@ -40,7 +40,13 @@ fn quick() -> Timing {
 
 /// A room on 127.0.0.1 only.
 fn local_room(config: ServerConfig, timing: Timing) -> Server {
-    let options = server::Options { bind_ip: Ipv4Addr::LOCALHOST, discovery_port: DISCOVERY_PORT, timing };
+    let options = server::Options {
+        bind_ip: Ipv4Addr::LOCALHOST,
+        discovery_port: DISCOVERY_PORT,
+        timing,
+        force_relay: false,
+        relay_udp: true,
+    };
     Server { inner: server::Inner::start(config, options).expect("the room opens") }
 }
 
@@ -807,7 +813,8 @@ impl HandRoom {
     }
 
     fn launch(&self, session_id: u32, bind: &str, peer: &str) {
-        let plan = WirePlan { session_id, slot: 1, slots: 2, bind: bind.into(), peer: peer.into(), rules: Rules::default() };
+        let plan =
+            WirePlan { session_id, slot: 1, slots: 2, bind: bind.into(), peer: peer.into(), relay: None, rules: Rules::default() };
         self.send(&ServerMsg::Launch { plan });
     }
 }
@@ -957,3 +964,176 @@ const PLAN_ENV_KEYS: [&str; 9] = [
     "NES_NET_PEER",
     "NES_NET_EXIT_ON_RETURN",
 ];
+
+fn run_bridged_exchange(relay_udp: bool) {
+    let udp_port = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap().local_addr().unwrap().port();
+    let cfg = ServerConfig { game_port: udp_port, ..config("Internet") };
+    let options = server::Options {
+        bind_ip: Ipv4Addr::LOCALHOST,
+        discovery_port: DISCOVERY_PORT,
+        timing: Timing { countdown_step: Duration::from_millis(80), ..quick() },
+        force_relay: true,
+        relay_udp,
+    };
+    let server = Server { inner: server::Inner::start(cfg, options).expect("bridged room") };
+    let target = server.local_addr().to_string();
+    let mut host = Probe::host(&server, "Host");
+    let mut friend = Probe::join(&target, "Friend");
+
+    host.session.set_seat(Seat::Home);
+    friend.session.set_seat(Seat::Away);
+    host.session.set_ready(true);
+    friend.session.set_ready(true);
+    host.room("both ready", |r| r.members.iter().filter(|m| m.ready).count() == 2);
+    host.session.kickoff();
+
+    let (_, p0) = host.launch();
+    let (_, p1) = friend.launch();
+    assert_eq!(p0.session_id, p1.session_id);
+    assert_eq!((p0.slot, p1.slot), (0, 1));
+    // Both engines receive concrete loopback endpoints (so NATted guests never bind a public IP).
+    let b0: SocketAddrV4 = p0.bind.parse().unwrap();
+    let peer0: SocketAddrV4 = p0.peer.parse().unwrap();
+    let b1: SocketAddrV4 = p1.bind.parse().unwrap();
+    let peer1: SocketAddrV4 = p1.peer.parse().unwrap();
+    assert!(b0.ip().is_loopback() && peer0.ip().is_loopback() && b0 != peer0);
+    assert!(b1.ip().is_loopback() && peer1.ip().is_loopback() && b1 != peer1);
+
+    // Fake engines bind their assigned NES_NET_BIND and talk strictly to their NES_NET_PEER.
+    let e0 = UdpSocket::bind(b0).unwrap();
+    let e1 = UdpSocket::bind(b1).unwrap();
+    e0.set_read_timeout(Some(Duration::from_millis(50))).unwrap();
+    e1.set_read_timeout(Some(Duration::from_millis(50))).unwrap();
+
+    let (mut got0, mut got1) = (false, false);
+    let mut buf = [0u8; 256];
+    let deadline = Instant::now() + Duration::from_secs(4);
+    while (!got0 || !got1) && Instant::now() < deadline {
+        if !got1 {
+            let _ = e0.send_to(b"home-tick-1", peer0);
+        }
+        if !got0 {
+            let _ = e1.send_to(b"away-tick-1", peer1);
+        }
+        if let Ok((n, src)) = e0.recv_from(&mut buf) {
+            assert_eq!(src, SocketAddr::V4(peer0), "engine 0 only accepts from NES_NET_PEER");
+            if &buf[..n] == b"away-tick-1" {
+                got0 = true;
+            }
+        }
+        if let Ok((n, src)) = e1.recv_from(&mut buf) {
+            assert_eq!(src, SocketAddr::V4(peer1), "engine 1 only accepts from NES_NET_PEER");
+            if &buf[..n] == b"home-tick-1" {
+                got1 = true;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(30));
+    }
+    assert!(got0 && got1, "relay_udp={relay_udp}: got0={got0} got1={got1}");
+
+    host.session.match_over("full time");
+    friend.session.match_over("full time");
+    host.room("back to lobby", |r| r.phase == Phase::Lobby && r.matches_played == 1);
+    server.shutdown();
+}
+
+#[test]
+fn bridged_match_carries_datagrams_over_udp() {
+    run_bridged_exchange(true);
+}
+
+#[test]
+fn bridged_match_falls_back_to_tcp_when_udp_is_blocked() {
+    run_bridged_exchange(false);
+}
+
+#[test]
+#[ignore]
+fn real_engines_play_through_udp_bridge_and_tcp_fallback() {
+    use std::path::Path;
+    use std::process::{Command, Stdio};
+
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let build = root.join("build");
+    let exe = build.join("nes_game.exe");
+    let rom = root.join("rom").join("Nekketsu Koukou Dodgeball-bu - Soccer Hen (Japan).nes");
+    assert!(exe.exists() && rom.exists(), "needs built nes_game.exe and local ROM");
+
+    for (label, relay_udp) in [("UDP-bridge", true), ("TCP-fallback", false)] {
+        let udp_port = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap().local_addr().unwrap().port();
+        let cfg = ServerConfig { game_port: udp_port, ..config(label) };
+        let options = server::Options {
+            bind_ip: Ipv4Addr::LOCALHOST,
+            discovery_port: DISCOVERY_PORT,
+            timing: Timing { countdown_step: Duration::from_millis(80), ..quick() },
+            force_relay: true,
+            relay_udp,
+        };
+        let server = Server { inner: server::Inner::start(cfg, options).expect("room") };
+        let target = server.local_addr().to_string();
+        let mut host = Probe::host(&server, "Host");
+        let mut friend = Probe::join(&target, "Friend");
+        host.session.set_seat(Seat::Home);
+        friend.session.set_seat(Seat::Away);
+        host.session.set_ready(true);
+        friend.session.set_ready(true);
+        host.room("ready", |r| r.members.iter().filter(|m| m.ready).count() == 2);
+        host.session.kickoff();
+        let (_, p0) = host.launch();
+        let (_, p1) = friend.launch();
+
+        let base = std::env::temp_dir().join(format!("nsr_bridge_e2e_{}_{}", label, p0.session_id));
+        let _ = std::fs::remove_dir_all(&base);
+        let mut kids = Vec::new();
+        for plan in [&p0, &p1] {
+            let dir = base.join(format!("slot{}", plan.slot));
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::copy(&exe, dir.join("nes_game.exe")).unwrap();
+            for entry in std::fs::read_dir(&build).unwrap().flatten() {
+                let p = entry.path();
+                if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dll")) {
+                    std::fs::copy(&p, dir.join(entry.file_name())).unwrap();
+                }
+            }
+            let mut cmd = Command::new(dir.join("nes_game.exe"));
+            cmd.current_dir(&dir)
+                .arg(&rom)
+                .args(["--match", "0,1,0", "--view", "4:3", "--pace", "steady", "--sprites", "all"])
+                .env("SDL_VIDEODRIVER", "dummy")
+                .env("SDL_AUDIODRIVER", "dummy")
+                .env("NESRECOMP_REPLAY_RECORD", "0")
+                .env("NES_NET_TEST_PAD", plan.slot.to_string())
+                .env("NES_NET_MATCH_TICKS", "900")
+                .env("NES_NET_SHOT_TICK", "600")
+                .stdout(Stdio::null())
+                .stderr(Stdio::piped());
+            for (k, v) in &plan.env {
+                cmd.env(k, v);
+            }
+            kids.push((plan.slot, cmd.spawn().expect("spawn nes_game")));
+        }
+
+        let mut digests = Vec::new();
+        for (slot, child) in kids {
+            let out = child.wait_with_output().unwrap();
+            let err = String::from_utf8_lossy(&out.stderr);
+            let digest = err
+                .lines()
+                .rev()
+                .find(|l| l.contains("NET_TICK_DIGEST tick=600 "))
+                .and_then(|l| l.split("master=").nth(1))
+                .and_then(|s| s.split_whitespace().next())
+                .map(str::to_string);
+            assert!(out.status.success(), "{label} slot {slot} exited {:?}:\n{err}", out.status.code());
+            assert!(err.contains("RB quiesced"), "{label} slot {slot} did not drain:\n{err}");
+            eprintln!("[{label}] slot {slot} exit=0 digest@600={digest:?}");
+            digests.push(digest.expect("digest line"));
+        }
+        assert_eq!(digests[0], digests[1], "{label}: digests must match");
+        host.session.match_over("full time");
+        friend.session.match_over("full time");
+        host.room("done", |r| r.phase == Phase::Lobby && r.matches_played == 1);
+        server.shutdown();
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}

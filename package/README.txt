@@ -47,9 +47,10 @@ At full time both players come back to the room. Escape, or closing the game's w
 Both players need the same version of this program. Rollback (the default) keeps your own moves instant on a slow connection;
 Delay waits for both players' moves. The room decides whether the slowdown is removed; everything else stays your own. Online,
 each player's camera follows their own character (F4 switches between your own camera and the ball camera).
-Windows asks once whether the program may use the network: allow it. Over the internet, both players join the same virtual
-network (for example Tailscale or ZeroTier) and type the host's address there. Only the buttons pressed travel over the
-network: each player needs their own copy of the game.
+Windows asks once whether the program may use the network: allow it. Over the internet, the host forwards TCP 47778 (and
+optionally UDP 47779 for lowest-latency direct UDP; if only TCP 47778 is open, the launcher tunnels the match automatically),
+and the guest simply types the host's public IP—no port forwarding needed for the guest. (Virtual LANs like Tailscale or
+ZeroTier also work.) Only the buttons pressed travel over the network: each player needs their own copy of the game.
 
 If the launcher's window cannot open (Microsoft Edge WebView2 is missing), Nekketsu-Soccer-Recomp-Classic.exe opens instead:
 every setting, no online rooms.

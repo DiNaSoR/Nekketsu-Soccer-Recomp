@@ -1,6 +1,7 @@
 //! The room's sockets and threads: the listener, a reader and a writer per connection, the room
 //! thread that owns the [`Room`], and the advertiser.
 
+use crate::bridge::{self, MatchRelay, RelayTcpOut};
 use crate::discovery::{self, AdvertiserSetup};
 use crate::net::{self, ConnAddrs};
 use crate::room::{self, ConnId, Effect, Room, Setup, Summary, Timing};
@@ -35,11 +36,21 @@ pub(crate) struct Options {
     pub bind_ip: Ipv4Addr,
     pub discovery_port: u16,
     pub timing: Timing,
+    /// Force bridged matches even on loopback (tests).
+    pub force_relay: bool,
+    /// Bind the host's UDP relay socket (false in tests to simulate UDP blocked -> TCP fallback).
+    pub relay_udp: bool,
 }
 
 impl Options {
     pub fn new(bind_ip: Ipv4Addr) -> Options {
-        Options { bind_ip, discovery_port: DISCOVERY_PORT, timing: Timing::default() }
+        Options {
+            bind_ip,
+            discovery_port: DISCOVERY_PORT,
+            timing: Timing::default(),
+            force_relay: false,
+            relay_udp: true,
+        }
     }
 }
 
@@ -47,6 +58,8 @@ impl Options {
 enum ToRoom {
     Hello { conn: ConnId, addrs: ConnAddrs, hello: Hello, out: Sender<Out> },
     Msg(ConnId, ClientMsg),
+    /// A game datagram from the host's UDP relay whose destination peer has not reached UDP yet.
+    RelayTcp(RelayTcpOut),
     Gone(ConnId),
     Shutdown,
 }
@@ -197,6 +210,7 @@ impl Inner {
                 rules: config.rules.clone(),
                 host_key: host_key.clone(),
                 timing,
+                force_relay: options.force_relay,
             },
             Instant::now(),
         );
@@ -225,7 +239,11 @@ impl Inner {
             (None, None)
         };
         let stop = Arc::clone(&inner.stop);
-        let room_thread = util::spawn("nsr-lobby-room", move || run_room(room, inbox, stop, summaries))?;
+        let to_room_relay = inner.to_room.clone();
+        let (bind_ip, relay_udp) = (options.bind_ip, options.relay_udp);
+        let room_thread = util::spawn("nsr-lobby-room", move || {
+            run_room(room, inbox, to_room_relay, bind_ip, relay_udp, stop, summaries)
+        })?;
         *util::lock(&inner.room_thread) = Some(room_thread);
 
         if let Some(summary_rx) = summary_rx {
@@ -312,8 +330,23 @@ impl Drop for Inner {
     }
 }
 
-fn run_room(mut room: Room, inbox: Receiver<ToRoom>, stop: Arc<AtomicBool>, summaries: Option<Sender<Summary>>) {
+struct ActiveRelay {
+    session_id: u32,
+    conns: [ConnId; 2],
+    relay: MatchRelay,
+}
+
+fn run_room(
+    mut room: Room,
+    inbox: Receiver<ToRoom>,
+    to_room: Sender<ToRoom>,
+    bind_ip: Ipv4Addr,
+    relay_udp: bool,
+    stop: Arc<AtomicBool>,
+    summaries: Option<Sender<Summary>>,
+) {
     let mut conns: HashMap<ConnId, Sender<Out>> = HashMap::new();
+    let mut active_relay: Option<ActiveRelay> = None;
     let mut announced: Option<Summary> = None;
     loop {
         let wait = room.next_deadline().saturating_duration_since(Instant::now());
@@ -325,7 +358,7 @@ fn run_room(mut room: Room, inbox: Receiver<ToRoom>, stop: Arc<AtomicBool>, summ
         // Whatever else is already waiting goes in the same batch: a burst makes one snapshot.
         let mut handled = 0;
         while let Some(msg) = next.take() {
-            handle(&mut room, &mut conns, msg);
+            handle(&mut room, &mut conns, &active_relay, msg);
             handled += 1;
             if handled < BATCH && !room.is_closed() {
                 next = inbox.try_recv().ok();
@@ -344,6 +377,24 @@ fn run_room(mut room: Room, inbox: Receiver<ToRoom>, stop: Arc<AtomicBool>, summ
                         let _ = out.send(Out::Close);
                     }
                 }
+                Effect::StartRelay { session_id, key, port, conns: rconns } => {
+                    drop(active_relay.take());
+                    let tx = to_room.clone();
+                    let relay = MatchRelay::start(
+                        bind_ip,
+                        port,
+                        session_id,
+                        key,
+                        move |pkt| {
+                            let _ = tx.send(ToRoom::RelayTcp(pkt));
+                        },
+                        relay_udp,
+                    );
+                    active_relay = Some(ActiveRelay { session_id, conns: rconns, relay });
+                }
+                Effect::StopRelay => {
+                    active_relay = None;
+                }
             }
         }
         if let Some(summaries) = &summaries {
@@ -357,17 +408,52 @@ fn run_room(mut room: Room, inbox: Receiver<ToRoom>, stop: Arc<AtomicBool>, summ
             break;
         }
     }
+    drop(active_relay);
     stop.store(true, Ordering::SeqCst);
 }
 
-fn handle(room: &mut Room, conns: &mut HashMap<ConnId, Sender<Out>>, msg: ToRoom) {
+fn handle(room: &mut Room, conns: &mut HashMap<ConnId, Sender<Out>>, active_relay: &Option<ActiveRelay>, msg: ToRoom) {
     let now = Instant::now();
     match msg {
         ToRoom::Hello { conn, addrs, hello, out } => {
             conns.insert(conn, out);
             room.hello(conn, addrs, hello, now);
         }
+        ToRoom::Msg(conn, ClientMsg::Game { session_id, data }) => {
+            // Fast path: if the destination peer already reached our UDP relay, deliver over UDP directly.
+            if let Some(ar) = active_relay {
+                if ar.session_id == session_id {
+                    let from_slot = if ar.conns[0] == conn {
+                        Some(0u8)
+                    } else if ar.conns[1] == conn {
+                        Some(1u8)
+                    } else {
+                        None
+                    };
+                    if let Some(slot) = from_slot {
+                        if let Some(bytes) = bridge::decode_b64(&data) {
+                            if ar.relay.try_deliver_udp(slot, 1 - slot, &bytes) {
+                                room.heard(conn, now);
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+            room.message(conn, ClientMsg::Game { session_id, data }, now);
+        }
         ToRoom::Msg(conn, msg) => room.message(conn, msg, now),
+        ToRoom::RelayTcp(pkt) => {
+            if let Some(ar) = active_relay {
+                if ar.session_id == pkt.session_id && pkt.to_slot < 2 {
+                    let to_conn = ar.conns[usize::from(pkt.to_slot)];
+                    let msg = ServerMsg::Game { session_id: pkt.session_id, data: pkt.data };
+                    if let (Some(out), Some(line)) = (conns.get(&to_conn), wire::line(&msg)) {
+                        let _ = out.send(Out::Line(line));
+                    }
+                }
+            }
+        }
         ToRoom::Gone(conn) => {
             room.gone(conn, now);
             conns.remove(&conn);

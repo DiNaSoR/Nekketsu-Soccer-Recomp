@@ -1,10 +1,11 @@
 //! A member's side of a room: finding it, the hello, and the reader and writer threads.
 
-use crate::plan::{self, Standing};
+use crate::bridge::SessionBridge;
+use crate::plan::{self, PlanEndpoints, Standing};
 use crate::room::Timing;
 use crate::util::{self, LiveGuard};
 use crate::wire::{self, ClientMsg, Hello, LineReader, Read1, ServerMsg, MAX_HANDSHAKE_LINE, MAX_ROOM_LINE};
-use crate::{code, LobbyEvent, Seat, DEFAULT_LOBBY_PORT, PROTOCOL_VERSION};
+use crate::{code, LobbyEvent, Phase, Seat, DEFAULT_LOBBY_PORT, PROTOCOL_VERSION};
 use std::io::{self, Write};
 use std::net::{Ipv4Addr, Shutdown, SocketAddr, SocketAddrV4, TcpStream, ToSocketAddrs};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -49,6 +50,7 @@ enum Cmd {
 /// Guarantees the order of events: nothing after the one `Closed`.
 struct Shared {
     state: Mutex<State>,
+    bridge: Mutex<Option<SessionBridge>>,
 }
 
 struct State {
@@ -101,6 +103,24 @@ impl Shared {
 
     fn asked_ready(&self) -> bool {
         util::lock(&self.state).asked_ready
+    }
+
+    fn set_bridge(&self, bridge: SessionBridge) {
+        let old = util::lock(&self.bridge).replace(bridge);
+        drop(old);
+    }
+
+    fn stop_bridge(&self) {
+        let old = util::lock(&self.bridge).take();
+        drop(old);
+    }
+
+    fn deliver_tcp(&self, session_id: u32, data: &str) {
+        if let Some(b) = util::lock(&self.bridge).as_ref() {
+            if b.session_id() == session_id {
+                b.deliver_tcp(data);
+            }
+        }
     }
 }
 
@@ -184,7 +204,7 @@ impl Inner {
         reader.set_max(MAX_ROOM_LINE);
 
         let state = State { closed: false, events, asked_ready: false, seat: None };
-        let shared = Arc::new(Shared { state: Mutex::new(state) });
+        let shared = Arc::new(Shared { state: Mutex::new(state), bridge: Mutex::new(None) });
         let threads = Arc::new(AtomicUsize::new(0));
         let (cmds, cmd_rx) = mpsc::channel();
         let write_half = stream.try_clone()?;
@@ -194,9 +214,10 @@ impl Inner {
             write_loop(write_half, cmd_rx);
         })?;
         let (reader_shared, reader_cmds, guard) = (Arc::clone(&shared), cmds.clone(), LiveGuard::new(&threads));
+        let room_ip = *addr.ip();
         let spawned = util::spawn("nsr-lobby-member", move || {
             let _guard = guard;
-            read_loop(reader, stream, reader_shared, reader_cmds, timing);
+            read_loop(reader, stream, room_ip, reader_shared, reader_cmds, timing);
         });
         if let Err(e) = spawned {
             let _ = cmds.send(Cmd::Stop);
@@ -235,7 +256,13 @@ impl Inner {
         self.send(ClientMsg::Ready { ready });
     }
 
+    pub fn match_over(&self, outcome: &str) {
+        self.shared.stop_bridge();
+        self.send(ClientMsg::MatchOver { outcome: outcome.to_string() });
+    }
+
     pub fn leave(&self) {
+        self.shared.stop_bridge();
         if self.shared.close(LEFT) {
             let _ = self.cmds.send(Cmd::Leave);
         }
@@ -272,7 +299,14 @@ fn write_loop(stream: TcpStream, cmds: Receiver<Cmd>) {
     }
 }
 
-fn read_loop(mut reader: LineReader, stream: TcpStream, shared: Arc<Shared>, cmds: Sender<Cmd>, timing: Timing) {
+fn read_loop(
+    mut reader: LineReader,
+    stream: TcpStream,
+    room_ip: Ipv4Addr,
+    shared: Arc<Shared>,
+    cmds: Sender<Cmd>,
+    timing: Timing,
+) {
     let mut last_heard = Instant::now();
     let mut leaving_since: Option<Instant> = None;
     let mut standing = Standing::default();
@@ -292,6 +326,9 @@ fn read_loop(mut reader: LineReader, stream: TcpStream, shared: Arc<Shared>, cmd
                 }
                 match serde_json::from_str::<ServerMsg>(&line) {
                     Ok(ServerMsg::Room { room }) => {
+                        if room.phase == Phase::Lobby {
+                            shared.stop_bridge();
+                        }
                         standing = Standing::of(&room);
                         shared.saw_seat(standing.seat);
                         shared.emit(LobbyEvent::Room(room));
@@ -299,7 +336,32 @@ fn read_loop(mut reader: LineReader, stream: TcpStream, shared: Arc<Shared>, cmd
                     Ok(ServerMsg::Launch { plan }) => {
                         let session_id = plan.session_id;
                         let ran = match plan::check(&plan, standing, shared.asked_ready(), &launched, plan::is_local) {
-                            Ok((bind, peer)) => shared.launch(plan::launch_plan(plan, bind, peer)),
+                            Ok(PlanEndpoints::Direct(bind, peer)) => {
+                                shared.stop_bridge();
+                                shared.launch(plan::launch_plan(plan, bind, peer))
+                            }
+                            Ok(PlanEndpoints::Relayed(relay)) => {
+                                shared.stop_bridge();
+                                let tcp_cmds = cmds.clone();
+                                let tcp_send = Arc::new(move |data: String| {
+                                    if let Some(line) = wire::line(&ClientMsg::Game { session_id, data }) {
+                                        let _ = tcp_cmds.send(Cmd::Line(line));
+                                    }
+                                });
+                                let relay_addr = SocketAddrV4::new(room_ip, relay.port);
+                                match SessionBridge::start(session_id, plan.slot, relay.key, relay_addr, tcp_send) {
+                                    Ok(bridge) => {
+                                        let (bind, peer) = bridge.endpoints();
+                                        shared.set_bridge(bridge);
+                                        let ok = shared.launch(plan::launch_plan(plan, bind, peer));
+                                        if !ok {
+                                            shared.stop_bridge();
+                                        }
+                                        ok
+                                    }
+                                    Err(_) => false,
+                                }
+                            }
                             // The match is already being played: nothing to do.
                             Err(why) if why == plan::ALREADY_LAUNCHED => continue,
                             Err(_) => false,
@@ -311,12 +373,16 @@ fn read_loop(mut reader: LineReader, stream: TcpStream, shared: Arc<Shared>, cmd
                             let _ = cmds.send(Cmd::Line(line));
                         }
                     }
+                    Ok(ServerMsg::Game { session_id, data }) => {
+                        shared.deliver_tcp(session_id, &data);
+                    }
                     Ok(ServerMsg::Ping { n }) => {
                         if let Some(pong) = wire::line(&ClientMsg::Pong { n }) {
                             let _ = cmds.send(Cmd::Line(pong));
                         }
                     }
                     Ok(ServerMsg::Bye { reason }) => {
+                        shared.stop_bridge();
                         shared.close(&reason);
                         break;
                     }
@@ -336,6 +402,7 @@ fn read_loop(mut reader: LineReader, stream: TcpStream, shared: Arc<Shared>, cmd
             }
         }
     }
+    shared.stop_bridge();
     let _ = cmds.send(Cmd::Stop);
     let _ = stream.shutdown(Shutdown::Both);
 }

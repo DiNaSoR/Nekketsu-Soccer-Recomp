@@ -3,7 +3,7 @@
 
 use crate::room::{clamp_rules, rules_in_range};
 use crate::util::MAX_SESSION_ID;
-use crate::wire::WirePlan;
+use crate::wire::{WirePlan, WireRelay};
 use crate::{net, LaunchPlan, NetMode, Phase, RoomSnapshot, Rules, Seat, SLOTS};
 use std::net::{Ipv4Addr, SocketAddrV4};
 
@@ -25,19 +25,28 @@ impl Standing {
 /// [`check`]'s verdict on a plan this session already ran.
 pub(crate) const ALREADY_LAUNCHED: &str = "that match was already launched";
 
-/// The engine's own address and its peer's, if this member should run `plan`; else why not.
+/// How this member connects its engine for a validated [`WirePlan`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PlanEndpoints {
+    /// Both players are on the same machine (or direct LAN): bind and peer given directly.
+    Direct(SocketAddrV4, SocketAddrV4),
+    /// Bridged through the host's UDP relay (with automatic TCP fallback over the lobby socket).
+    Relayed(WireRelay),
+}
+
+/// How this member connects its engine if it should run `plan`; else why not.
 ///
 /// The room alone cannot start a member's engine: the player must have asked to be ready since
 /// its last match (`asked_ready`), the room's last snapshot must show it seated in the plan's slot
-/// and ready during the countdown, a match runs once, and the plan's addresses must be concrete
-/// IPv4 ones, its own being one of this PC's (`is_local`).
+/// and ready during the countdown, a match runs once, and either the plan carries valid relay
+/// details or its addresses are concrete IPv4 ones with its own on this PC (`is_local`).
 pub(crate) fn check(
     plan: &WirePlan,
     standing: Standing,
     asked_ready: bool,
     launched: &[u32],
     is_local: impl Fn(Ipv4Addr) -> bool,
-) -> Result<(SocketAddrV4, SocketAddrV4), &'static str> {
+) -> Result<PlanEndpoints, &'static str> {
     if plan.slots != SLOTS || plan.slot >= SLOTS {
         return Err("not a match of two players");
     }
@@ -50,15 +59,23 @@ pub(crate) fn check(
     if launched.contains(&plan.session_id) {
         return Err(ALREADY_LAUNCHED);
     }
-    let (Some(bind), Some(peer)) = (endpoint(&plan.bind), endpoint(&plan.peer)) else {
-        return Err("not a concrete IPv4 address and port");
+    let endpoints = if let Some(relay) = plan.relay {
+        if relay.port == 0 || relay.key == 0 {
+            return Err("invalid match relay details");
+        }
+        PlanEndpoints::Relayed(relay)
+    } else {
+        let (Some(bind), Some(peer)) = (endpoint(&plan.bind), endpoint(&plan.peer)) else {
+            return Err("not a concrete IPv4 address and port");
+        };
+        if bind == peer {
+            return Err("the same address for both engines");
+        }
+        if !is_local(*bind.ip()) {
+            return Err("an address to listen on that is not this PC's");
+        }
+        PlanEndpoints::Direct(bind, peer)
     };
-    if bind == peer {
-        return Err("the same address for both engines");
-    }
-    if !is_local(*bind.ip()) {
-        return Err("an address to listen on that is not this PC's");
-    }
     if standing.phase != Some(Phase::Countdown) {
         return Err("the room is not counting down");
     }
@@ -69,7 +86,7 @@ pub(crate) fn check(
     if !asked_ready {
         return Err("the player did not ask to play");
     }
-    Ok((bind, peer))
+    Ok(endpoints)
 }
 
 /// Loopback, or one of this PC's addresses.
@@ -126,7 +143,7 @@ mod tests {
         Rules { mode: NetMode::Delay, input_delay: 4, remove_slowdown: false, home_team: 3, away_team: 4, ground: 5 };
 
     fn wire_plan(slot: u8, bind: &str, peer: &str) -> WirePlan {
-        WirePlan { session_id: 123_456, slot, slots: 2, bind: bind.into(), peer: peer.into(), rules: MATCH_RULES }
+        WirePlan { session_id: 123_456, slot, slots: 2, bind: bind.into(), peer: peer.into(), relay: None, rules: MATCH_RULES }
     }
 
     #[test]
@@ -176,8 +193,19 @@ mod tests {
         let good = wire_plan(1, " 192.168.1.20:47780 ", "192.168.1.88:47779");
         assert_eq!(
             check(&good, AWAY_READY, true, &[], this_pc),
-            Ok(("192.168.1.20:47780".parse().unwrap(), "192.168.1.88:47779".parse().unwrap()))
+            Ok(PlanEndpoints::Direct("192.168.1.20:47780".parse().unwrap(), "192.168.1.88:47779".parse().unwrap()))
         );
+        let relayed = WirePlan { bind: String::new(), peer: String::new(), relay: Some(WireRelay { port: 47779, key: 42 }), ..good.clone() };
+        assert_eq!(check(&relayed, AWAY_READY, true, &[], this_pc), Ok(PlanEndpoints::Relayed(WireRelay { port: 47779, key: 42 })));
+        assert_eq!(
+            verdict(&WirePlan { relay: Some(WireRelay { port: 0, key: 42 }), ..relayed.clone() }, AWAY_READY, true, &[]),
+            Err("invalid match relay details")
+        );
+        assert_eq!(
+            verdict(&WirePlan { relay: Some(WireRelay { port: 47779, key: 0 }), ..relayed.clone() }, AWAY_READY, true, &[]),
+            Err("invalid match relay details")
+        );
+        assert_eq!(verdict(&relayed, AWAY_READY, false, &[]), Err("the player did not ask to play"));
         assert_eq!(verdict(&wire_plan(0, "127.0.0.1:47779", "127.0.0.1:47780"), Standing { seat: Some(Seat::Home), ..AWAY_READY }, true, &[]), Ok(()));
 
         // What the player did and what the room showed.

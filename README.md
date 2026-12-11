@@ -125,8 +125,10 @@ for both.
   each player's own: online, each player's camera follows their own character (with an edge arrow when the ball is off-screen;
   **F4** switches between your own camera and the shared ball camera).
 - Windows asks once whether the program may use the network: allow it.
-- Over the internet, both players join the same virtual network (for example [Tailscale](https://tailscale.com) or
-  [ZeroTier](https://www.zerotier.com)) and type the host's address there.
+- Over the internet, the host forwards **TCP 47778** (and optionally **UDP 47779** for lowest-latency direct UDP; if only
+  TCP 47778 is forwarded, the launcher tunnels the match over it automatically), and the other player simply enters the host's
+  public IP—no port forwarding needed on the guest's side. Alternatively, both players can join the same virtual network (such
+  as [Tailscale](https://tailscale.com) or [ZeroTier](https://www.zerotier.com)).
 
 ## Questions
 

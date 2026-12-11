@@ -1,9 +1,10 @@
 //! The room itself, without sockets: what each member's message does and what the room sends
 //! back. The server's room thread owns one [`Room`] and carries out its [`Effect`]s.
 
+use crate::bridge;
 use crate::net::{self, ConnAddrs};
 use crate::util;
-use crate::wire::{ClientMsg, Hello, ServerMsg, WirePlan};
+use crate::wire::{ClientMsg, Hello, ServerMsg, WirePlan, WireRelay};
 use crate::{
     ChatLine, Member, NetMode, Phase, RoomSnapshot, Rules, Seat, CHAT_HISTORY, GROUND_COUNT, MAX_CHAT_CHARS,
     MAX_INPUT_DELAY, MAX_MEMBERS, MAX_NAME_CHARS, PROTOCOL_VERSION, SLOTS, TEAM_COUNT,
@@ -64,6 +65,10 @@ pub(crate) enum Effect {
     Send(ConnId, ServerMsg),
     /// Close the connection once everything sent before went out.
     Close(ConnId),
+    /// Start the host UDP match relay for a bridged match.
+    StartRelay { session_id: u32, key: u64, port: u16, conns: [ConnId; 2] },
+    /// Stop the active host UDP match relay, if any.
+    StopRelay,
 }
 
 /// What the room announces on the LAN.
@@ -85,6 +90,8 @@ pub(crate) struct Setup {
     pub rules: Rules,
     pub host_key: String,
     pub timing: Timing,
+    /// Force the host UDP/TCP match bridge even for loopback connections (tests).
+    pub force_relay: bool,
 }
 
 /// A member and its connection.
@@ -100,6 +107,9 @@ struct Occupant {
 }
 
 struct Match {
+    session_id: u32,
+    conns: [ConnId; 2],
+    relayed: bool,
     players: Vec<(u32, String)>,
     outcomes: Vec<(u32, String)>,
 }
@@ -118,6 +128,7 @@ pub(crate) struct Room {
     room_code: String,
     build: String,
     game_port: u16,
+    force_relay: bool,
     host_key: String,
     timing: Timing,
     opened: Instant,
@@ -155,6 +166,7 @@ impl Room {
             room_code: setup.room_code,
             build: clean_build(&setup.build),
             game_port: setup.game_port,
+            force_relay: setup.force_relay,
             host_key: setup.host_key,
             timing: setup.timing,
             opened: now,
@@ -283,6 +295,13 @@ impl Room {
         self.system(if as_host { format!("{name} opened the room.") } else { format!("{name} joined.") });
     }
 
+    pub fn heard(&mut self, conn: ConnId, now: Instant) {
+        self.now = now;
+        if let Some(idx) = self.index_of(conn) {
+            self.members[idx].last_heard = now;
+        }
+    }
+
     pub fn message(&mut self, conn: ConnId, msg: ClientMsg, now: Instant) {
         self.now = now;
         let Some(idx) = self.index_of(conn) else {
@@ -297,6 +316,7 @@ impl Room {
             ClientMsg::Team { team } => self.set_team(idx, team),
             ClientMsg::Chat { text } => self.chat(idx, &text),
             ClientMsg::MatchOver { outcome } => self.match_over(idx, &outcome),
+            ClientMsg::Game { session_id, data } => self.relay_game(idx, session_id, data),
             ClientMsg::Leave => self.remove(idx, Departure::Left),
             ClientMsg::Rules { rules } if is_host => self.set_rules(idx, rules),
             ClientMsg::Kick { member } if is_host => self.kick(member),
@@ -304,6 +324,30 @@ impl Room {
             // The host's commands, from somebody else.
             ClientMsg::Rules { .. } | ClientMsg::Kick { .. } | ClientMsg::Kickoff => {}
         }
+    }
+
+    fn relay_game(&mut self, idx: usize, session_id: u32, data: String) {
+        if self.phase != Phase::Playing || !self.members[idx].member.in_match {
+            return;
+        }
+        if data.is_empty() || data.len() > bridge::MAX_B64_LEN {
+            return;
+        }
+        let Some(current) = &self.current else {
+            return;
+        };
+        if !current.relayed || current.session_id != session_id {
+            return;
+        }
+        let conn = self.members[idx].conn;
+        let other = if current.conns[0] == conn {
+            current.conns[1]
+        } else if current.conns[1] == conn {
+            current.conns[0]
+        } else {
+            return;
+        };
+        self.send(other, ServerMsg::Game { session_id, data });
     }
 
     /// The connection ended.
@@ -341,6 +385,9 @@ impl Room {
         self.phase = Phase::Lobby;
         self.countdown = None;
         self.countdown_at = None;
+        if self.current.take().is_some_and(|m| m.relayed) {
+            self.effects.push(Effect::StopRelay);
+        }
         let conns: Vec<ConnId> = self.members.drain(..).map(|o| o.conn).collect();
         for conn in conns {
             self.send(conn, ServerMsg::Bye { reason: reason.to_string() });
@@ -564,16 +611,35 @@ impl Room {
             return;
         };
         let session_id = util::session_id();
+        let conns = [self.members[home].conn, self.members[away].conn];
+        let relayed =
+            self.force_relay || !self.members[home].addrs.observed.is_loopback() || !self.members[away].addrs.observed.is_loopback();
+        let relay = if relayed {
+            let mut key = util::random_u64();
+            if key == 0 {
+                key = 1;
+            }
+            self.effects.push(Effect::StartRelay { session_id, key, port: self.game_port, conns });
+            Some(WireRelay { port: self.game_port, key })
+        } else {
+            None
+        };
         let ends = net::match_endpoints([self.members[home].addrs, self.members[away].addrs], self.game_port);
         let mut players = Vec::new();
         for (slot, idx) in [(0u8, home), (1u8, away)] {
-            let (bind, peer) = ends[usize::from(slot)];
+            let (bind, peer) = if relay.is_some() {
+                (String::new(), String::new())
+            } else {
+                let (b, p) = ends[usize::from(slot)];
+                (b.to_string(), p.to_string())
+            };
             let plan = WirePlan {
                 session_id,
                 slot,
                 slots: SLOTS,
-                bind: bind.to_string(),
-                peer: peer.to_string(),
+                bind,
+                peer,
+                relay,
                 rules: self.rules.clone(),
             };
             let o = &mut self.members[idx];
@@ -582,7 +648,7 @@ impl Room {
             let conn = o.conn;
             self.send(conn, ServerMsg::Launch { plan });
         }
-        self.current = Some(Match { players, outcomes: Vec::new() });
+        self.current = Some(Match { session_id, conns, relayed, players, outcomes: Vec::new() });
         self.phase = Phase::Playing;
         self.dirty = true;
     }
@@ -621,7 +687,11 @@ impl Room {
             for o in &mut self.members {
                 o.member.ready = false;
             }
-            let line = self.current.take().map(|m| describe_outcome(&m)).unwrap_or_else(|| "Match over.".into());
+            let finished = self.current.take();
+            if finished.as_ref().is_some_and(|m| m.relayed) {
+                self.effects.push(Effect::StopRelay);
+            }
+            let line = finished.map(|m| describe_outcome(&m)).unwrap_or_else(|| "Match over.".into());
             self.system(line);
         }
     }
@@ -896,6 +966,7 @@ mod tests {
                 rules: Rules::default(),
                 host_key: "secret".into(),
                 timing: Timing::default(),
+                force_relay: false,
             };
             Harness { room: Room::new(setup, now), now, sent: Vec::new(), closed: Vec::new() }
         }
@@ -905,6 +976,7 @@ mod tests {
                 match effect {
                     Effect::Send(conn, msg) => self.sent.push((conn, msg)),
                     Effect::Close(conn) => self.closed.push(conn),
+                    Effect::StartRelay { .. } | Effect::StopRelay => {}
                 }
             }
         }
