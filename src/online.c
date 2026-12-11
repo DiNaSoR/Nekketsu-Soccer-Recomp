@@ -37,6 +37,13 @@ bool nsr_online(void)
     return c.enabled != 0;
 }
 
+int nsr_online_slot(void)
+{
+    if (!nes_netplay_active() || nes_netplay_is_spectator()) return -1;
+    int slot = nes_netplay_local_slot();
+    return slot >= 0 && slot < 2 ? slot : -1;
+}
+
 /* ---- what the machines share (nes_session_config.h) ---- */
 
 static int s_own_pace = -1;                                 /* the player's own while a match plays the host's */
@@ -99,6 +106,7 @@ static int SDLCALL filter(void *ctx, SDL_Event *e)
     if (!nes_netplay_active()) return 1;
     if (e->type == SDL_KEYDOWN && !e->key.repeat) {
         nsr_overlay_event(e);                               /* F3, as offline */
+        if (e->key.keysym.scancode == SDL_SCANCODE_F4) nsr_camera_toggle();
         if (e->key.keysym.scancode == SDL_SCANCODE_ESCAPE) nsr_back(), leave("Escape");
     } else if (e->type == SDL_QUIT && !s_leaving) {
         leave("the window was closed");
@@ -121,6 +129,7 @@ void nsr_online_frame(void)
 }
 #else
 bool nsr_online(void) { return false; }
+int nsr_online_slot(void) { return -1; }
 void nsr_online_keys(void) {}
 void nsr_online_frame(void) {}
 #endif

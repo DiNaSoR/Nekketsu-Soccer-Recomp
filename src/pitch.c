@@ -83,3 +83,21 @@ bool pitch_ground(uint32_t *out)
     }
     return map != NULL;
 }
+
+bool pitch_render(uint32_t *out, int width, int cam_x, int cam_y)
+{
+    const uint8_t *map = ground();
+    if (!map) return false;
+    for (int y = 0; y < 240; y++) {
+        if (!pitch_line(y)) continue;
+        int wy = cam_y + y;
+        if (wy < 0 || wy >= H) continue;
+        const uint8_t *src = map + wy * W;
+        uint32_t *dst = out + y * width;
+        for (int x = 0; x < width; x++) {
+            int wx = cam_x + x;
+            if (wx >= 0 && wx < W) dst[x] = cyc_render_color(src[wx]);
+        }
+    }
+    return true;
+}

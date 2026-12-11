@@ -63,8 +63,8 @@ whole file and still works; so does a copy without a header.
 | Window | Window | Full screen |
 
 Also: volume, keyboard and gamepad buttons for two players, and [online matches](#online-matches) against a friend. Every change is
-saved at once, in one window. There are no commands to type and no files to edit. The launcher has its own original art, music
-and sounds, made for this project ([how](launcher/MEDIA.md)); none of them comes from the game.
+saved at once, in one window. There are no commands to type and no files to edit. The launcher's artwork, music and sounds
+were prepared separately for this project ([how](launcher/MEDIA.md)); none is extracted from the game ROM.
 
 | Widescreen 16:9 | Settings |
 |---|---|
@@ -102,6 +102,7 @@ every setting but without online rooms.
 | Select | \\ | Back |
 | Back to the launcher (your place is kept) | Escape | |
 | Full screen | F11 | |
+| Switch camera (your own player / ball) | F4 | |
 
 All buttons can be changed in the settings.
 
@@ -120,8 +121,9 @@ for both.
 
 - Both players need the same version of the program.
 - **Rollback**, the default, keeps your own moves instant on a slow connection; **Delay** waits for both players' moves instead.
-- The room decides whether the hardware's slowdown is removed. The picture, smooth motion and the other settings stay each
-  player's own.
+- The room decides whether the hardware's slowdown is removed. The picture, smooth motion, camera and the other settings stay
+  each player's own: online, each player's camera follows their own character (with an edge arrow when the ball is off-screen;
+  **F4** switches between your own camera and the shared ball camera).
 - Windows asks once whether the program may use the network: allow it.
 - Over the internet, both players join the same virtual network (for example [Tailscale](https://tailscale.com) or
   [ZeroTier](https://www.zerotier.com)) and type the host's address there.

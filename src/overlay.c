@@ -146,7 +146,7 @@ const uint32_t *nsr_overlay_present(const uint32_t *picture, int *width, int *he
     else text(s_copy, w, k, x, y + 7, white, "UPS      NO MATCH");
     text(s_copy, w, k, x, y + 14, white, "MACHINE  %lu  %.1f MS", s->frames, s->frames ? s->work / s->frames : 0.0);
     text(s_copy, w, k, x, y + 21, s->missed ? bad : white, "MISSED   %lu  ALL %lu", s->missed, s_missed);
-    text(s_copy, w, k, x, y + 28, white, "MOTION   %s", nsr_motion_smooth() ? "SMOOTH" : "STEPS");
+    text(s_copy, w, k, x, y + 28, white, "MOTION   %s  CAM %s", nsr_motion_smooth() ? "SMOOTH" : "STEPS", nsr_camera_own() ? "OWN" : "BALL");
     text(s_copy, w, k, x, y + 35, white, "RENDER   %s  PACE %s", nsr_sprites_all() ? "NATIVE" : "NES", nsr_pace_steady() ? "STEADY" : "NES");
     int foot = Y0 + H - 3;
     for (int i = 0; i < COLS; i++) {

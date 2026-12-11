@@ -473,7 +473,7 @@ static void record(const Canvas *c, const Figure *f, unsigned p)
 static void draw_figure(const Canvas *c, const Figure *f, int frame) { record(c, f, meta16(0x8032 + 2 * (unsigned)frame)); }
 
 /* One of a side's players in the match now, `row` as $0451 has it, in the picture's own colours. */
-static void art_fielder(uint32_t *out, int side, int row, int frame, bool right, int x, int y)
+static void art_fielder_w(uint32_t *out, int w, int side, int row, int frame, bool right, int x, int y)
 {
     if (!figure_ready()) return;
     Figure f = { row, cyc_cpu_ram()[0x0508 + side], 0, { 0 }, 0 };
@@ -482,8 +482,13 @@ static void art_fielder(uint32_t *out, int side, int row, int frame, bool right,
     if (f.member < 0 || f.member >= 24 || f.team >= ORIGINAL_TEAMS) return;
     f.head = (uint8_t)(f.team ? 0x0A + f.member % 6 : f.member % 10);
     for (int i = 0; i < 6; i++) f.kit[i] = cyc_render_palette(0x11 + 8 * side + i + i / 3);
-    const Canvas c = { out, 256, SPRITE_LINES, x, y, 1, right };         /* the status bar begins there */
+    const Canvas c = { out, w, SPRITE_LINES, x, y, 1, right };          /* the status bar begins there */
     draw_figure(&c, &f, frame);
+}
+
+static void art_fielder(uint32_t *out, int side, int row, int frame, bool right, int x, int y)
+{
+    art_fielder_w(out, 256, side, row, frame, right, x, y);
 }
 
 /* A ball (kind 2), a shadow or a number (3), as the game draws it. */
@@ -516,6 +521,218 @@ static void draw_all(uint32_t *out, int pan)
         if (o->kind == 2) { c.right = o->mirror; thing(&c, 2, o->frame); }
         else if (o->frame < FRAMES) art_fielder(out, o->kind, m->row, o->frame, o->mirror, c.x, c.y);
     }
+}
+
+/* Everybody on a width x 240 frame viewed from absolute ground-map coordinates (cam_x, cam_y). */
+static void draw_all_at(uint32_t *out, int width, int cam_x, int cam_y)
+{
+    Man men[13];
+    if (!figure_ready()) return;
+    memcpy(men, s_all.man, sizeof men);
+    qsort(men, 13, sizeof men[0], nearer);
+    for (const Man *m = men; m < men + 13; m++) {
+        const Owner *o = &m->o;
+        if (o->kind > 2 || o->frame == 0x7F) continue;
+        const Went *w = &s_went[o->obj % 13];
+        const int age = (int)(nsr_frame() - w->since), left = s_smooth && age >= 0 && age < STEP ? STEP - 1 - age : 0;
+        const int wx = m->x + w->dx * left / STEP;
+        const int wy = 477 - (m->far + w->dy * left / STEP);
+        Canvas c = { out, width, SPRITE_LINES, wx - cam_x, wy - cam_y, 1, false };
+        if (c.x < -40 || c.x > width + 40) continue;
+        if (m->up) thing(&c, 3, 0);
+        c.y -= m->z + w->dz * left / STEP;
+        if (o->kind < 2 && m->marks & 0x40) { Canvas n = c; n.y -= 0x22; thing(&n, 3, 1 + (m->marks & 1)); }
+        if (o->kind == 2) { c.right = o->mirror; thing(&c, 2, o->frame); }
+        else if (o->frame < FRAMES) art_fielder_w(out, width, o->kind, m->row, o->frame, o->mirror, c.x, c.y);
+    }
+}
+
+/* ---- independent per-player camera (presentation-only, never writes machine state) ---- */
+
+typedef enum { CAM_AUTO, CAM_SELF, CAM_BALL, CAM_P1, CAM_P2 } CameraMode;
+static CameraMode    s_cam_mode = CAM_AUTO;
+static bool          s_cam_flipped, s_cam_init;
+static float         s_cam_x, s_cam_y;
+static unsigned long s_cam_frame;
+static int           s_cam_width, s_cam_phase = -1;
+
+static int camera_slot(void)
+{
+    int online = nsr_online_slot(), want = -1;
+    switch (s_cam_mode) {
+    case CAM_AUTO: want = online; break;
+    case CAM_SELF: want = online >= 0 ? online : 0; break;
+    case CAM_BALL: want = -1; break;
+    case CAM_P1:   want = 0; break;
+    case CAM_P2:   want = 1; break;
+    }
+    if (s_cam_flipped) return want >= 0 ? -1 : (online >= 0 ? online : 0);
+    return want;
+}
+
+bool nsr_camera_own(void) { return camera_slot() >= 0; }
+
+bool nsr_camera(const char *how)
+{
+    if (!strcmp(how, "auto")) s_cam_mode = CAM_AUTO;
+    else if (!strcmp(how, "self") || !strcmp(how, "own")) s_cam_mode = CAM_SELF;
+    else if (!strcmp(how, "ball") || !strcmp(how, "shared") || !strcmp(how, "console")) s_cam_mode = CAM_BALL;
+    else if (!strcmp(how, "p1")) s_cam_mode = CAM_P1;
+    else if (!strcmp(how, "p2")) s_cam_mode = CAM_P2;
+    else return false;
+    s_cam_flipped = false;
+    s_cam_init = false;
+    if (s_cam_mode != CAM_BALL) { art_compositor_on(); return hooks_on(); }
+    return true;
+}
+
+void nsr_camera_ready(void)
+{
+    if (nsr_online() || s_cam_mode != CAM_BALL || s_cam_flipped) {
+        art_compositor_on();
+        hooks_on();
+    }
+}
+
+void nsr_camera_toggle(void)
+{
+    s_cam_flipped = !s_cam_flipped;
+    if (camera_slot() >= 0) { art_compositor_on(); hooks_on(); }
+}
+
+static int find_player(int slot)
+{
+    for (int i = 0; i < 12; i++)
+        if ((nsr_peek((uint16_t)(0x0439 + i)) & 0x41) == (0x40 | (slot & 1))) return i;
+    return -1;
+}
+
+static void object_world(int i, int *wx, int *wy, int *wz)
+{
+    const Man *m = &s_all.man[i];
+    const Went *w = &s_went[i];
+    const int age = (int)(nsr_frame() - w->since);
+    const int left = s_smooth && age >= 0 && age < STEP ? STEP - 1 - age : 0;
+    const bool valid = m->o.kind <= 2;
+    int x = valid ? m->x : pos(0x43, 0x51, (uint8_t)i);
+    int far = valid ? m->far : pos(0x6D, 0x7B, (uint8_t)i);
+    int z = valid ? m->z : (int16_t)pos(0x97, 0xA5, (uint8_t)i);
+    *wx = x + w->dx * left / STEP;
+    *wy = 477 - (far + w->dy * left / STEP);
+    if (wz) *wz = z + w->dz * left / STEP;
+}
+
+static void put_px(uint32_t *out, int w, int x, int y, uint32_t c)
+{
+    if (x >= 0 && x < w && y >= 0 && y < PITCH_LINES) out[y * w + x] = c;
+}
+
+/* Crisp retro arrow on the viewport edge when the ball is outside our personal camera. */
+static void draw_ball_arrow(uint32_t *out, int width, int bx, int by)
+{
+    const int pad_x = width <= 256 ? 12 : 6, pad_y = width <= 256 ? 10 : 6;
+    if (bx >= pad_x && bx < width - pad_x && by >= pad_y && by < PITCH_LINES - pad_y) return;
+    static const char *const L[7] = { "   ## ", "  #OO#", " #OWO#", "#OWWO#", " #OWO#", "  #OO#", "   ## " };
+    static const char *const U[6] = { "   #   ", "  #O#  ", " #OWO# ", "#OWWWO#", "#OOOOO#", " ##### " };
+    int ax, ay, dir = 0;                                /* 0 left, 1 right, 2 up, 3 down */
+    if (bx < pad_x) dir = 0, ax = pad_x + 2, ay = by;
+    else if (bx >= width - pad_x) dir = 1, ax = width - pad_x - 8, ay = by;
+    else if (by < pad_y) dir = 2, ax = bx - 3, ay = pad_y + 2;
+    else dir = 3, ax = bx - 3, ay = PITCH_LINES - pad_y - 8;
+    if (dir < 2) {
+        if (ay < pad_y + 4) ay = pad_y + 4;
+        if (ay > PITCH_LINES - pad_y - 4) ay = PITCH_LINES - pad_y - 4;
+        for (int r = 0; r < 7; r++)
+            for (int c = 0; c < 6; c++) {
+                char ch = L[r][dir ? 5 - c : c];
+                if (ch != ' ') put_px(out, width, ax + c, ay - 3 + r, ch == '#' ? 0xFF000000u : ch == 'O' ? 0xFFFFD830u : 0xFFFFFFFFu);
+            }
+    } else {
+        if (ax < pad_x + 4) ax = pad_x + 4;
+        if (ax > width - pad_x - 10) ax = width - pad_x - 10;
+        for (int r = 0; r < 6; r++)
+            for (int c = 0; c < 7; c++) {
+                char ch = U[dir == 3 ? 5 - r : r][c];
+                if (ch != ' ') put_px(out, width, ax + c, ay + r, ch == '#' ? 0xFF000000u : ch == 'O' ? 0xFFFFD830u : 0xFFFFFFFFu);
+            }
+    }
+}
+
+static bool steady_frame(void);
+static int  picture(uint32_t *out);
+
+static int personal_camera(uint32_t *out, int width, int x0, const uint32_t *native)
+{
+    static uint32_t mid[256 * 240];
+    int slot = camera_slot();
+    if (slot < 0 || !steady_frame() || !match_sprites() || !pitch_screen(0, 0, NULL, NULL) || !s_shown_valid || !figure_ready())
+        return 0;
+    int p_idx = find_player(slot);
+    if (p_idx < 0 && !s_cam_init) return 0;
+
+    int min_x = width <= 256 ? 72 : 0;
+    int max_x = width <= 256 ? 696 : PITCH_W - width;
+    if (max_x < min_x) min_x = max_x = 0;
+    const int min_y = 64, max_y = 224;                  /* matches the game's $D7 clamp [16, 176] */
+
+    int phase = nsr_peek(0x0329) & 0x7F;
+    bool has_ball = s_all.man[12].o.kind == 2 && s_all.man[12].o.frame != 0x7F;
+    int ball_x = 0, ball_y = 0, ball_z = 0;
+    if (has_ball) object_world(12, &ball_x, &ball_y, &ball_z);
+
+    float tx = s_cam_x, ty = s_cam_y;
+    if ((phase == 4 || p_idx < 0) && has_ball) {        /* goal celebration: both players see the goal */
+        tx = (float)(ball_x - width / 2);
+        ty = (float)(ball_y - PITCH_LINES / 2 - 12);
+    } else if (p_idx >= 0) {
+        int px, py;
+        object_world(p_idx, &px, &py, NULL);
+        int lead = 0;
+        if (has_ball) {
+            int lim = width / 6;
+            lead = (ball_x - px) / 5;
+            if (lead < -lim) lead = -lim;
+            if (lead > lim) lead = lim;
+        }
+        tx = (float)(px + lead - width / 2);
+        ty = (float)(py - PITCH_LINES / 2 - 12);
+    }
+    if (tx < (float)min_x) tx = (float)min_x;
+    if (tx > (float)max_x) tx = (float)max_x;
+    if (ty < (float)min_y) ty = (float)min_y;
+    if (ty > (float)max_y) ty = (float)max_y;
+
+    unsigned long f = nsr_frame();
+    bool reset = !s_cam_init || f < s_cam_frame || f - s_cam_frame > 10 || s_cam_width != width ||
+                 (phase == 0 && s_cam_phase != 0);
+    if (reset) {
+        s_cam_x = tx;
+        s_cam_y = ty;
+        s_cam_init = true;
+    } else if (f != s_cam_frame) {
+        s_cam_x += (tx - s_cam_x) * 0.22f;
+        s_cam_y += (ty - s_cam_y) * 0.22f;
+    }
+    if (s_cam_x < (float)min_x) s_cam_x = (float)min_x;
+    if (s_cam_x > (float)max_x) s_cam_x = (float)max_x;
+    if (s_cam_y < (float)min_y) s_cam_y = (float)min_y;
+    if (s_cam_y > (float)max_y) s_cam_y = (float)max_y;
+    s_cam_frame = f;
+    s_cam_width = width;
+    s_cam_phase = phase;
+
+    int cx = (int)(s_cam_x + 0.5f), cy = (int)(s_cam_y + 0.5f);
+    if (!pitch_render(out, width, cx, cy)) return 0;
+
+    if (!picture(mid)) memcpy(mid, native, sizeof mid);
+    for (int y = 0; y < 240; y++) {
+        if (pitch_line(y)) continue;
+        if (width == 256) memcpy(out + y * 256, mid + y * 256, 256 * 4);
+        else if (y < 230) memcpy(out + y * width + x0 + 8, mid + y * 256 + 8, 248 * 4);
+    }
+    draw_all_at(out, width, cx, cy);
+    if (has_ball) draw_ball_arrow(out, width, ball_x - cx, ball_y - ball_z - cy);
+    return 1;
 }
 
 /* ---- compositor ------------------------------------------------------------------- */
@@ -625,6 +842,7 @@ bool nsr_view(const char *how)
 static int compose(uint32_t *out, int width, int height, int native_x0, const uint32_t *native, void *user)
 {
     (void)height; (void)user;
+    if (personal_camera(out, width, native_x0, native)) return 1;
     return width > 256 && wide(out, width, native_x0, native) ? 1 : width == 256 ? picture(out) : 0;
 }
 

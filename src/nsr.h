@@ -11,6 +11,7 @@ void nsr_back(void);                                 /* game.c: tell the launche
 
 /* online.c: a match against another player over the network */
 bool nsr_online(void);                               /* a match is set up (NES_NETPLAY) or playing */
+int  nsr_online_slot(void);                          /* 0 or 1 while playing online (not a spectator); -1 otherwise */
 void nsr_online_keys(void);                          /* what both machines must share; before the match starts */
 void nsr_online_frame(void);                         /* each frame: Escape and closing the window end the match for both */
 
@@ -24,6 +25,10 @@ bool nsr_match_over(void);                           /* after full time, the gam
 bool nsr_sprites(const char *how);                   /* "all" or "console" */
 bool nsr_view(const char *how);                      /* "narrow", "wide", "21:9", "32:9" or "fit" */
 bool nsr_motion(const char *how);                    /* "smooth" or "steps" */
+bool nsr_camera(const char *how);                    /* "auto", "self", "ball", "p1" or "p2" */
+void nsr_camera_ready(void);                         /* ensure hooks/compositor are armed when personal camera can run */
+void nsr_camera_toggle(void);                        /* F4: switch between personal and shared ball camera */
+bool nsr_camera_own(void);
 bool nsr_sprites_all(void);
 bool nsr_motion_smooth(void);
 uint32_t *art_load_png(const char *path, int *w, int *h);    /* w x h ARGB (free() it), or NULL */
@@ -47,3 +52,4 @@ bool pitch_screen(int wx, int wy, int *x, int *y);   /* where a place of the pit
 void pitch_shift(int x, int y);                      /* the view between two steps (picture.c) */
 void pitch_pan(int columns);                         /* the picture is of a place this far to the right */
 bool pitch_ground(uint32_t *out);                    /* the game's own ground, 256 x 240 */
+bool pitch_render(uint32_t *out, int width, int cam_x, int cam_y);  /* ground at any camera (cam_x, cam_y) into width x 240 */

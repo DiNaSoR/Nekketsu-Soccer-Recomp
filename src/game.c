@@ -70,6 +70,7 @@ static const CycHostOption OPTIONS[] = {
     { "--pace", true, "steady: matches keep their average speed and never slow down (default with a window); console: as on the NES" },
     { "--motion", true, "smooth: the picture moves between the game's steps, three frames each; steps: as the game does (default)" },
     { "--view", true, "wide: 16:9, more of the pitch on both sides; 21:9, 32:9; fit: as wide as the window; narrow: as the console (default)" },
+    { "--camera", true, "auto: follow your own player online, ball offline (default); self: own player; ball: shared NES camera; p1, p2 (F4 toggles)" },
     { "--overlay", true, "on: frame rate, game steps and missed frames over the picture (F3 in the window)" },
     { "--place", true, "keep the place in FILE when the game is left" },
     { "--intro", true, "open with the picture FILE for two and a half seconds; any key or button skips it" },
@@ -108,12 +109,13 @@ static bool option(void *ctx, const char *name, const char *value)
     if (!strcmp(name, "--go-on")) return s_go_on = true;
     if (!strcmp(name, "--view") && !strcmp(value, "4:3")) return s_four = true;
     if (!strcmp(name, "--match")) return nsr_match(value);
+    if (!strcmp(name, "--camera")) return nsr_camera(value);
     return !strcmp(name, "--sprites") ? nsr_sprites(value) : !strcmp(name, "--pace") ? nsr_pace(value) : !strcmp(name, "--motion") ? nsr_motion(value)
          : !strcmp(name, "--view") ? nsr_view(value) : !strcmp(name, "--overlay") && nsr_overlay(value);
 }
 
 /* --match goes straight to its kick-off: no opening picture, and no place to go on from. */
-static void power_on(void *ctx) { (void)ctx; if (nsr_match_prelude()) s_intro = NULL, s_go_on = false; }
+static void power_on(void *ctx) { (void)ctx; nsr_camera_ready(); if (nsr_match_prelude()) s_intro = NULL, s_go_on = false; }
 
 static void frame_begin(void *ctx) { (void)ctx; nsr_online_frame(); nsr_overlay_frame_begin(); }
 static void frame_end(void *ctx)
@@ -145,6 +147,7 @@ static void event(void *ctx, const void *e, int player)
         return;
     }
     nsr_overlay_event(e);
+    if (ev->type == SDL_KEYDOWN && !ev->key.repeat && ev->key.keysym.scancode == SDL_SCANCODE_F4) nsr_camera_toggle();
     if (ev->type == SDL_KEYDOWN && ev->key.keysym.scancode == SDL_SCANCODE_ESCAPE) {
         nsr_back();
         SDL_PushEvent(&(SDL_Event){ .type = SDL_QUIT });

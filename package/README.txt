@@ -45,7 +45,8 @@ Two players, each with this program and their own copy of the game, can play eac
 At full time both players come back to the room. Escape, or closing the game's window, ends the match earlier, for both.
 
 Both players need the same version of this program. Rollback (the default) keeps your own moves instant on a slow connection;
-Delay waits for both players' moves. The room decides whether the slowdown is removed; everything else stays your own.
+Delay waits for both players' moves. The room decides whether the slowdown is removed; everything else stays your own. Online,
+each player's camera follows their own character (F4 switches between your own camera and the ball camera).
 Windows asks once whether the program may use the network: allow it. Over the internet, both players join the same virtual
 network (for example Tailscale or ZeroTier) and type the host's address there. Only the buttons pressed travel over the
 network: each player needs their own copy of the game.

@@ -59,7 +59,7 @@ of `nes_game.exe` is another one.
 | | |
 |---|---|
 | `src/game.c` | the engine's options, the opening picture, the original 4:3 picture, the way back to the settings |
-| `src/picture.c`, `src/pitch.c` | the picture without flicker or disappearing characters, smooth motion, the wide views |
+| `src/picture.c`, `src/pitch.c` | the picture without flicker or disappearing characters, smooth motion, the wide views, and each online player's independent camera (`--camera`, F4) |
 | `src/pace.c` | matches without the hardware's slowdown |
 | `src/overlay.c` | frame rate and timing over the picture (F3) |
 | `src/native.c` | loads the game as compiled on the player's computer |
