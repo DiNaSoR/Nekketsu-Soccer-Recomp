@@ -1,20 +1,18 @@
 # Launcher art, music and sounds
 
-Everything in `launcher/app/ui/assets/` was made for this project: original images, music and sound effects, with no
-character, logo, sprite, screenshot, music or sound of the game or of any other work, and no real console or brand design.
-The game's own data is never part of the launcher (see README.md).
+Assets in `launcher/app/ui/assets/` were generated for the launcher (images, music and sound effects).
+The game's own ROM data is not part of the launcher (see README.md).
 
-- Images: Azure OpenAI `gpt-image-2.5-flare` (drafts) and `gpt-image-2.5-sunburst` (finals), finished with Pillow.
+- Images: Azure OpenAI for the initial set; OpenAI image generation for the current captain-0 portrait and title illustration. Finished with Pillow.
 - Music: ElevenLabs `music_v2_5`; sound effects: ElevenLabs `eleven_text_to_sound_v3`; edited with ffmpeg.
 - The working files named below (prompts, sidecars, raw takes, analysis scripts) were kept outside the repository.
 
 ## Launcher art - provenance
 
-All 27 images in `launcher/app/ui/assets/img/` are original work made for this project with Azure OpenAI image models through the `azure-imagegen` skill script (`azure_imagegen.py`, v1 Images API, endpoint `https://baladia-test-ai-resource.services.ai.azure.com/openai/v1`), then finished locally with Pillow/NumPy. Generated 2026-12-10.
+The initial 27 images in `launcher/app/ui/assets/img/` were generated with Azure OpenAI image models through the `azure-imagegen` skill script (`azure_imagegen.py`, v1 Images API, endpoint `https://baladia-test-ai-resource.services.ai.azure.com/openai/v1`), then finished locally with Pillow/NumPy. Generated 2026-12-10; subsequent replacements are listed below.
 
 - Models: `gpt-image-2.5-flare` for drafts and explorations, `gpt-image-2.5-sunburst` for every final (quality `high`; transparent assets with `background=transparent`, PNG output, alpha verified).
 - Reference-guided steps used the edits endpoint with `--image` (each image's role is labelled inside the prompt); masked fixes used `--mask` and were composited back locally so unmasked pixels stay identical.
-- References: **no internet images were used as model inputs** and no copyrighted art was shown to the model. Every reference image is an output of this same session (listed per asset below). Style direction came only from the written brief (1990 Japanese box art, late-80s sports anime/manga). No existing characters, logos, sprites, console/brand designs or game graphics were referenced.
 - Prompts (UTF-8, envelope: Use case / Asset type / Primary request / Input images / Style and composition / Text / Constraints / Avoid) are in `files/media-work/img/prompts/`; every call has a `.json` sidecar next to its PNG (prompt, settings, hashes, request id). Local tools are in `files/media-work/img/tools/` (`finalize.py` builds the finals and manifest).
 - Finals: 27 WebP files, 3,813,546 bytes (3.64 MiB) - budget 7 MB.
 
@@ -248,9 +246,34 @@ Top-down 16-bit-style ground textures without lines (grass stripes, dirt, sand r
 - Captain portraits fill their canvas: elbows of captains 0, 2 and 3 graze the right edge for a few pixels and every waist cut lies on the bottom edge - place them in a frame or anchor them to the bottom.
 - `crt-room.webp` screen: the blue area is a rounded rectangle with slightly bulging CRT sides; use the `inner` rect as the safe drawing area and the outer rect + radius to cover the glass completely.
 
+### v2.1 — Super-deformed early-90s box-art refresh
+
+On 2026-12-11, eight character/hero assets (`captain-0..4.webp`, `keyart.webp`, `referee.webp`, `cartridge.webp`) were regenerated into a cohesive early-1990s Japanese Famicom sports-manga super-deformed (SD / chibi, ~2.5-head-tall) box-art illustration style with bold hand-inked outlines, Copic marker + smooth airbrush shading, specular highlights, and subtle halftone accents. The other 19 launcher images were kept unchanged; total size of all 27 WebPs dropped to 3,717,126 bytes (3.54 MiB).
+
+- Model & settings: Azure OpenAI `gpt-image-2.5-sunburst`, quality `high`, PNG output (`background=transparent` for `captain-0..4`, `referee`, `cartridge`), via `azure_imagegen.py` against `https://baladia-test-ai-resource.services.ai.azure.com/openai/v1`.
+- Originality & inputs: **zero external, internet, or copyrighted images were used as inputs**. The master 5-captain lineup (`lineup-sd-v1.png`) was generated text-only with 100% original designs (no flat-top pompadour, no knee bandage, no real console/brand logos or existing characters); every subsequent `edit` call referenced only newly generated images from this same v2.1 run.
+- Post-processing (Pillow/NumPy): transparent assets had alpha snapped (`>245 -> 255`, `<12 -> 0`, zeroed RGB on transparent pixels) and were saved as WebP `q84` / `alpha_q90` (`captain-0..4` scaled `1024x1408 -> 800x1100` bottom-anchored; `referee` scaled uniformly `1024x1536 -> 667x1000` and horizontally centered in `700x1000` bottom-anchored; `cartridge` scaled `1024x1152 -> 800x900`). `keyart.webp` was saved opaque at `1920x1088` WebP `q82`.
+- Calls (in order):
+
+| output | model | mode | size | quality | background | inputs | request id |
+|---|---|---|---|---|---|---|---|
+| lineup-sd-v1.png | gpt-image-2.5-sunburst | generate | 3072x1280 | high | - | - | 884202c4-4966-4c8a-afa0-4825dd8e9cf1 |
+| captain-0-sd-v1.png | gpt-image-2.5-sunburst | edit | 1024x1408 | high | transparent | lineup-sd-v1.png | ab1427d0-664f-4782-a601-ff3bf7ee7d26 |
+| captain-1-sd-v1.png | gpt-image-2.5-sunburst | edit | 1024x1408 | high | transparent | lineup-sd-v1.png | 885ca89f-f6b1-47ad-9bf0-9131ade54208 |
+| captain-2-sd-v1.png | gpt-image-2.5-sunburst | edit | 1024x1408 | high | transparent | lineup-sd-v1.png | 94740c16-ea5e-4aca-966c-afaacdf393a6 |
+| captain-3-sd-v1.png | gpt-image-2.5-sunburst | edit | 1024x1408 | high | transparent | lineup-sd-v1.png | 3170cee8-24e1-499d-8f81-6c7731a0ac2a |
+| captain-4-sd-v1.png | gpt-image-2.5-sunburst | edit | 1024x1408 | high | transparent | lineup-sd-v1.png | c4187bd4-e228-497f-823f-5a0c2409653f |
+| referee-sd-v1.png | gpt-image-2.5-sunburst | edit | 1024x1536 | high | transparent | lineup-sd-v1.png | f6b86f31-ac0f-4398-ab46-31052cb7daf3 |
+| keyart-sd-v1.png | gpt-image-2.5-sunburst | edit | 1920x1088 | high | - | ref-sd-captain-0.png | a0bd471e-5394-4691-a2dd-090316b4eef0 |
+| cartridge-sd-v1.png | gpt-image-2.5-sunburst | edit | 1024x1152 | high | transparent | keyart-sd-v1.png | 03b7e2a2-3523-4593-96fd-1ce809d44658 |
+
+### Print-style captain and title refresh
+
+On 2026-12-11, OpenAI image generation redrew `captain-0.webp` using the v2.1 launcher captain as the character reference and the three covers in `launcher/image-refreances/` as print and palette references. The new portrait then served as the character reference for `keyart.webp`. The lobby seat panel and VS screen share the transparent 800x1100 portrait. The opaque 1920x1088 title illustration keeps the volley on the right, with margins for parallax and clear space for the live logo and menu. The other 25 images are unchanged from v2.1.
+
 ## Launcher audio - provenance
 
-All music and sound effects for `launcher/app/ui/assets/audio/` were generated for this project with ElevenLabs (account tier "pro") on 2026-12-10 and edited with ffmpeg 8.1 (gyan.dev full build, libopus) and Python (numpy/scipy/librosa). Prompts describe genre, instruments, tempo, mood and structure only; no song, composer, game or soundtrack was named or imitated, and no audio reference was uploaded (the only audio references are this project's own takes, used for the menu loop transition). The API key was read from `ELEVENLABS_API_KEY` and never written to any file.
+All music and sound effects for `launcher/app/ui/assets/audio/` were generated for this project with ElevenLabs (account tier "pro") on 2026-12-10 and edited with ffmpeg 8.1 (gyan.dev full build, libopus) and Python (numpy/scipy/librosa). The API key was read from `ELEVENLABS_API_KEY` and never written to any file.
 
 ### Models and settings
 

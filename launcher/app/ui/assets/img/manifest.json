@@ -5,8 +5,8 @@
       "width": 1920,
       "height": 1088,
       "alpha": false,
-      "bytes": 349756,
-      "notes": "Title key art. Nekketsu captain (captain-0) in an overhead bicycle kick with a flaming ball, three teammates charging, floodlit stadium at dusk. Left 40% (sky + distant stands) and bottom 25% (dark grass) kept calm for the logo and menu; action sits in the right ~58%."
+      "bytes": 326636,
+      "notes": "Print-style title illustration. The launcher captain volleys a black-and-white ball on the right, with open blue sky for the logo and dark turf beneath the menu. The ball and boots are inset for the title screen's cover crop and parallax."
     },
     "crt-room.webp": {
       "width": 1920,
@@ -68,9 +68,9 @@
       "width": 800,
       "height": 900,
       "alpha": true,
-      "bytes": 137866,
-      "notes": "Generic cartridge, original shape, painted label of a soccer brawl, no text.",
-      "transparentPct": 17.8
+      "bytes": 157452,
+      "notes": "Generic matte cobalt/ivory retro cartridge (original shape, gold edge contacts, no brand marks or text) with vibrant v2.1 SD/chibi soccer-brawl front label illustration.",
+      "transparentPct": 19.3
     },
     "console.webp": {
       "width": 1100,
@@ -147,9 +147,9 @@
       "width": 700,
       "height": 1000,
       "alpha": true,
-      "bytes": 62424,
-      "notes": "Original referee blowing a whistle, right arm raised (countdown overlay). Legs cut at mid-thigh at the bottom edge.",
-      "transparentPct": 66.6
+      "bytes": 115732,
+      "notes": "Original v2.1 SD/chibi early-90s manga referee with puffed rosy cheeks blowing a brass whistle, right arm raised high (countdown overlay). Cleanly anchored at mid-thigh along the bottom edge.",
+      "transparentPct": 45.0
     },
     "trophy.webp": {
       "width": 700,
@@ -163,41 +163,41 @@
       "width": 800,
       "height": 1100,
       "alpha": true,
-      "bytes": 198206,
-      "notes": "Captain of 熱血高校 Nekketsu (menu order 0): red hachimaki, auburn hair, red/white flame kit, raised fist. Waist-up, facing right; all five share framing and scale (waist at the bottom edge).",
-      "transparentPct": 33.3
+      "bytes": 175998,
+      "notes": "Captain of 熱血高校 Nekketsu (menu order 0): chestnut spikes, yellow/red headband and red lightning jersey. Three-quarter portrait facing right, fist against chest, off-hand on hip, shorts anchored to the bottom. Character reference for the title illustration.",
+      "transparentPct": 39.0
     },
     "captain-1.webp": {
       "width": 800,
       "height": 1100,
       "alpha": true,
-      "bytes": 183570,
-      "notes": "Captain of 七福学園高校 Shichifuku (menu order 1): jolly big goalkeeper, gold/green kit, omamori charm, ball + thumbs-up. Waist-up, facing right; all five share framing and scale (waist at the bottom edge).",
-      "transparentPct": 36.0
+      "bytes": 147276,
+      "notes": "Captain of 七福学園高校 Shichifuku (menu order 1, v2.1 SD/chibi): jolly stout goalkeeper, laughing crescent eyes, emerald/gold padded kit with golden lucky bell charm, goalie gloves giving thumbs-up while hugging a soccer ball. 3/4 waist/upper-shorts-up facing right, anchored flush at bottom edge.",
+      "transparentPct": 35.0
     },
     "captain-2.webp": {
       "width": 800,
       "height": 1100,
       "alpha": true,
-      "bytes": 153776,
-      "notes": "Captain of 死愚魔高校 Shiguma (menu order 2): horn-like spiked hair, scar, purple/black stripes, chain around fist, sneer. Waist-up, facing right; all five share framing and scale (waist at the bottom edge).",
-      "transparentPct": 43.9
+      "bytes": 152708,
+      "notes": "Captain of 死愚魔高校 Shiguma (menu order 2, v2.1 SD/chibi): spiky twin-crest violet-black hair, smug smirk, tiny cheek scar, purple/charcoal vertical-striped kit with popped collar, white taped fists. 3/4 waist/upper-shorts-up facing right, anchored flush at bottom edge.",
+      "transparentPct": 39.7
     },
     "captain-3.webp": {
       "width": 800,
       "height": 1100,
       "alpha": true,
-      "bytes": 190286,
-      "notes": "Captain of 一本釣水産高校 Ipponzuri (menu order 3): sun-tanned, towel headband, navy/white hoops with fish emblem, ball on shoulder. Waist-up, facing right; all five share framing and scale (waist at the bottom edge).",
-      "transparentPct": 36.9
+      "bytes": 155598,
+      "notes": "Captain of 一本釣水産高校 Ipponzuri (menu order 3, v2.1 SD/chibi): sun-tanned cheerful tough midfielder, knotted white fisherman's towel headband, navy/white horizontal-striped kit with fish patch, soccer ball on shoulder. 3/4 waist/upper-shorts-up facing right, anchored flush at bottom edge.",
+      "transparentPct": 33.4
     },
     "captain-4.webp": {
       "width": 800,
       "height": 1100,
       "alpha": true,
-      "bytes": 200454,
-      "notes": "Captain of 服部学園 Hattori (menu order 4): ninja half-mask, long crimson scarf, dark navy kit with shuriken, hand-sign. Waist-up, facing right; all five share framing and scale (waist at the bottom edge).",
-      "transparentPct": 33.0
+      "bytes": 165274,
+      "notes": "Captain of 服部学園 Hattori (menu order 4, v2.1 SD/chibi): cool ninja-academy captain, intense eyes over midnight-navy half-mask, streaming crimson scarf, dark-indigo kit with white shinobi arm wraps, two-finger ninja hand pose. 3/4 waist/upper-shorts-up facing right, anchored flush at bottom edge.",
+      "transparentPct": 33.5
     },
     "crest-0.webp": {
       "width": 512,
@@ -294,5 +294,5 @@
       "colors": 16
     }
   },
-  "totalBytes": 3813546
+  "totalBytes": 3733882
 }
