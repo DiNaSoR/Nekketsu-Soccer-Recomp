@@ -1,9 +1,9 @@
 # Launcher art, music and sounds
 
-Assets in `launcher/app/ui/assets/` were generated for the launcher (images, music and sound effects).
+Assets in `launcher/app/ui/assets/` were prepared for the launcher (images, music and sound effects).
 The game's own ROM data is not part of the launcher (see README.md).
 
-- Images: Azure OpenAI for the initial set; OpenAI image generation for the current captain-0 portrait and title illustration. Finished with Pillow.
+- Images: supplied title and captain artwork plus OpenAI-generated illustrations for the current set; earlier sets used Azure OpenAI. Finished with Pillow and OpenCV.
 - Music: ElevenLabs `music_v2_5`; sound effects: ElevenLabs `eleven_text_to_sound_v3`; edited with ffmpeg.
 - The working files named below (prompts, sidecars, raw takes, analysis scripts) were kept outside the repository.
 
@@ -270,6 +270,12 @@ On 2026-12-11, eight character/hero assets (`captain-0..4.webp`, `keyart.webp`, 
 ### Print-style captain and title refresh
 
 On 2026-12-11, OpenAI image generation redrew `captain-0.webp` using the v2.1 launcher captain as the character reference and the three covers in `launcher/image-refreances/` as print and palette references. The new portrait then served as the character reference for `keyart.webp`. The lobby seat panel and VS screen share the transparent 800x1100 portrait. The opaque 1920x1088 title illustration keeps the volley on the right, with margins for parallax and clear space for the live logo and menu. The other 25 images are unchanged from v2.1.
+
+### Current set: supplied title and captain
+
+All 27 launcher WebPs were replaced. The title screen uses the author's revised `launcher/image-refreances/title.jpg` directly, including its red-headband captain, ball and stadium. The whole JPEG is scaled proportionally to 1920x1080 and saved as lossless `keyart.webp`, repeating the top and bottom edge rows by four pixels each to fit the 1920x1088 canvas. Nothing is cropped or redrawn on the title screen. The insertable cartridge label, the CRT room's wall poster and pennant, and the two cartridge labels on the table use crops of that same JPEG. `captain.png` supplies the Nekketsu portrait in the lobby and VS screen: its existing alpha is preserved and the waist is aligned with the bottom of the portrait slot. The launcher embeds the WebPs, not the source JPEG, PNG or reference covers.
+
+The other illustrations were made with the built-in OpenAI image tool, using the three cover references for their inkwork and palette and the launcher's existing designs for team identities and hardware. The five school badges use typeset kanji; the six field thumbnails retain the 192x128 pixel grid, integer scaling and lossless encoding. `ui/assets/img/manifest.json` records final sizes, alpha coverage, CRT glass bounds, console slot and gamepad button positions.
 
 ## Launcher audio - provenance
 
