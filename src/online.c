@@ -123,6 +123,8 @@ void nsr_online_frame(void)
     /* Both machines reach full time at the same frame, and both end the match there. */
     if (!over && nsr_match_over()) {
         over = true;
+        int score = nsr_final_score();
+        if (score >= 0) fprintf(stderr, "nsr: final score %d-%d\n", score / 100, score % 100);
         fprintf(stderr, "nsr: full time; the match ends for both players\n");
         nes_netplay_request_quiesce();
     }

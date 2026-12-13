@@ -1,0 +1,19 @@
+{
+  "voice_id": "Mv8AjrYZCBkdsmDHNwcB",
+  "body": {
+    "text": "[determined] [shouting] 竜の怒りだ！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "X3arqE3IPaYjw4CtqOxk",
+    "history-item-id": "wchrZyHoccyXZPNKEqdw",
+    "x-trace-id": "2853aa3f7c9ae047a0c8e8ceaf060f1e",
+    "character-cost": "15"
+  }
+}

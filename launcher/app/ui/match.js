@@ -3,11 +3,11 @@
  * The same school may play itself: the Away side then wears its second kit. */
 window.NSR_MATCH = {
   TEAMS: [
-    { jp: '熱血高校', name: 'Nekketsu' },
-    { jp: '七福学園高校', name: 'Shichifuku' },
-    { jp: '死愚魔高校', name: 'Shiguma' },
-    { jp: '一本釣水産高校', name: 'Ipponzuri' },
-    { jp: '服部学園', name: 'Hattori' },
+    { jp: '熱血高校', name: 'Nekketsu', guardian: 'Sun Dragon' },
+    { jp: '七福学園高校', name: 'Shichifuku', guardian: 'Jade Lion' },
+    { jp: '死愚魔高校', name: 'Shiguma', guardian: 'Thunder Oni' },
+    { jp: '一本釣水産高校', name: 'Ipponzuri', guardian: 'Tidal Shark' },
+    { jp: '服部学園', name: 'Hattori', guardian: 'Shadow Fox' },
   ],
   /* In the pitch-select screen's cursor order; pixel.js draws a swatch for each, in the same order. */
   GROUNDS: [

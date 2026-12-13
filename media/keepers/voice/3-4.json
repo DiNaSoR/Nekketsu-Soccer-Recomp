@@ -1,0 +1,19 @@
+{
+  "voice_id": "eRD4wLHoHH7P30TZIexm",
+  "body": {
+    "text": "[determined] [shouting] 飲み込めぇっ！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "ZeOOTkNCwY3oSlRRkdU3",
+    "history-item-id": "ogSvFqYjFybBEy3sI4mE",
+    "x-trace-id": "96cbb8f6acf3c240dbaf0e110c9608d0",
+    "character-cost": "15"
+  }
+}

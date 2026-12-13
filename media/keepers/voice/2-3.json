@@ -1,0 +1,19 @@
+{
+  "voice_id": "D3L9PtKnIVJXdgK444Ey",
+  "body": {
+    "text": "[shouts] 雷鳴よ、響け！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "mwFQnDVyp7vlvb0en7w4",
+    "history-item-id": "xtZaRgikRCGL2YWZGvCi",
+    "x-trace-id": "2255f39e43df37e21988f2bf45a0e36a",
+    "character-cost": "8"
+  }
+}

@@ -20,6 +20,24 @@ enum { PACE = 3, WANTED = 2 };
 
 static bool s_steady;
 
+#ifdef __wasm__
+/* Match speed is independent of the NES clock. Advance the match every two
+ * or three video frames, carrying the remainder across completed steps.
+ * At 125%, for example, five updates take 12 frames instead of 15. */
+static unsigned s_percent = 100, s_remainder;
+
+bool nsr_match_speed(unsigned percent)
+{
+    s_percent = percent == 115 || percent == 125 || percent == 150 ? percent : 100;
+    s_remainder = 0;
+    return s_percent > 100;
+}
+
+unsigned nsr_pace_phase(void) { return s_remainder; }
+void nsr_restore_phase(unsigned phase) { s_remainder = phase % s_percent; }
+int nsr_step_length(void) { return (PACE * 100 + s_remainder) / s_percent; }
+#endif
+
 /* The game's own routine, without console time. cyc_mod_call_commit does this too, but
  * refuses routines that switch banks; these put back the banks they found. */
 static int at_once(uint16_t addr)
@@ -44,12 +62,27 @@ static int at_once(uint16_t addr)
 static int on_wait(uint16_t addr)
 {
     (void)addr;
+    /* Hold the cartridge at its own end-of-tick wait. The ball, clock and
+     * both players stay at contact while video, audio and netplay carry on.
+     * Do not consume a fractional speed step until the shot is released. */
+    if (!nsr_counter_hold()) nsr_keeper_tick();
+    bool holding = nsr_counter_hold();
+    if (!holding && !s_steady && nsr_cut.age != nsr_cut_length()) return 0;
     CycModRegs r;
     cyc_mod_regs(&r);
-    if (s_steady) {
-        r.a = r.a < PACE ? 0 : WANTED;
-        cyc_mod_set_regs(&r);
+    if (holding) {
+        if (!nsr_cut.age) nsr_counter_at_wait();
+        r.a = 0;
     }
+    else if (s_steady) {
+        unsigned wait = PACE;
+#ifdef __wasm__
+        wait = nsr_step_length();
+        if (r.a >= wait) s_remainder = (PACE * 100 + s_remainder) % s_percent;
+#endif
+        r.a = r.a < wait ? 0 : WANTED;
+    } else r.a = WANTED;
+    cyc_mod_set_regs(&r);
     return 0;
 }
 
@@ -65,7 +98,7 @@ bool nsr_pace(const char *how)
     s_steady = !strcmp(how, "steady");
     if (!s_steady && strcmp(how, "console")) return false;
     for (unsigned i = 0; i < sizeof(H) / sizeof(H[0]); i++)
-        if (!nes_mod_set_function_hook_enabled(H[i].id, s_steady)) return false;
+        if (!nes_mod_set_function_hook_enabled(H[i].id, s_steady || H[i].fn == on_wait)) return false;
     return true;
 }
 

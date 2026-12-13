@@ -1,0 +1,18 @@
+{
+  "body": {
+    "text": "[triumphant] [shouting] ゴォォォォォォォォォーーーーーールッ！！！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.26,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "gbYWP1SiUaJ2grMvIDKv",
+    "history-item-id": "NIaxSzVVfXnBMERCCRKZ",
+    "x-trace-id": "8e7dfa4e2b47d24aed624f3f887c5ed1"
+  },
+  "voice_id": "D3L9PtKnIVJXdgK444Ey"
+}

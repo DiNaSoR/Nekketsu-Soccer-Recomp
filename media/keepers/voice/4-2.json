@@ -1,0 +1,19 @@
+{
+  "voice_id": "Z7x6vTWwfdHCalSvpKNn",
+  "body": {
+    "text": "[angry] [shouts] 走れ、影の狐！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "hNen3BCHQAOCFEMqafrH",
+    "history-item-id": "3gnLedYJjYfv6Sz45buQ",
+    "x-trace-id": "aafbddea0d224621f0ec4f4898feb081",
+    "character-cost": "12"
+  }
+}

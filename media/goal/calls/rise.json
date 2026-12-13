@@ -1,0 +1,18 @@
+{
+  "body": {
+    "text": "[ecstatic] [shouts] ゴオオオオオオオオオオーーーーールッ！！！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.29,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "afGawpKT1EPVOr3500gb",
+    "history-item-id": "yZqhHILiIVdvPRmIM7l8",
+    "x-trace-id": "2c5ee1f96b21e98988fc59a26d3a4906"
+  },
+  "voice_id": "Mv8AjrYZCBkdsmDHNwcB"
+}

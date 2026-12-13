@@ -1,0 +1,15 @@
+{
+  "voice_id": "Mv8AjrYZCBkdsmDHNwcB",
+  "body": {
+    "text": "[excited] [shouting] ゴオオオオオオオオオオオオオオオオオオオオオオーーーーーールッ！！！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.32,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "request_id": "2JgquFI76pLJH9J09do6",
+  "history_id": "Sz8lygugwEjZKdgxdGcA"
+}

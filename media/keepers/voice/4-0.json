@@ -1,0 +1,19 @@
+{
+  "voice_id": "Z7x6vTWwfdHCalSvpKNn",
+  "body": {
+    "text": "[furious] [shouts] まえっ！ びゃっこ！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "4KxreqZb4ejm7ZPmyevJ",
+    "history-item-id": "IKyVNfxyszP6JAzl0XnI",
+    "x-trace-id": "33efb38f4ec9b53be35c175c55f238a6",
+    "character-cost": "14"
+  }
+}

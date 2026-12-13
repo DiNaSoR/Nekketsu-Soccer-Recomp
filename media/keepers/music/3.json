@@ -1,0 +1,15 @@
+{
+  "body": {
+    "model_id": "music_v2_5",
+    "prompt": "Original instrumental arcade soccer special move stinger. 1990s Japanese sports anime, punchy, melodic, dramatic, ultra-tight band. Tidal shark. Surging surf rock lead guitar with pitch dives, ascending string ostinato, snare fill, a cresting brass stab. Launch immediately into the hook over driving drums. Rise through the first 1.8 seconds then accelerate into one powerful final hit at 3.0 seconds. End cleanly.  No voice, no audience, no sound effects, no countdown or silence. Crisp game-ready mix.",
+    "music_length_ms": 3600,
+    "force_instrumental": true
+  },
+  "output_format": "auto",
+  "format": "audio/mpeg",
+  "sha256": "f1273c420703564fc2e7012b1a99b38f51fa50afb75d1f45de4de1bfe8493c6f",
+  "ids": {
+    "x-trace-id": "2ee8afce700aeb9122925cbb891111c1",
+    "song-id": "2HkiOnjEgGp8DlBNAVpJ"
+  }
+}

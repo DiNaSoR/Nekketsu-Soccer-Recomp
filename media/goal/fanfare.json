@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "music_v2_5",
+    "prompt": "An original 3-second Japanese arcade soccer GOAL victory sting. Begin instantly on beat one. A bright punchy synth brass section plays a catchy ascending three-note major fanfare, doubled by a sparkling 8-bit square-wave flourish, with tight bass and a single snare pickup. One big joyful resolving chord by 2 seconds, short natural tail fading to silence by 2.6 seconds. Simple, triumphant and playful, with room in the middle for a sports announcer to be mixed in later. Instrumental only. No crowd, speech or vocals.",
+    "music_length_ms": 3000,
+    "force_instrumental": true
+  },
+  "format": "auto",
+  "ids": {
+    "song-id": "uAJy9kZCBr6iNsvE9ZQB",
+    "x-trace-id": "515cdd046705d7db16065dd95bf52505"
+  }
+}

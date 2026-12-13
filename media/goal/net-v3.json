@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "A split-second air rush as a soccer ball flies past, a satisfying punchy THWUMP into a taut goal net at 0.18 seconds. The net snaps back and a huge stadium erupts in a single ecstatic roar and applause, then dies away. Clean, close impact, wide distant crowd behind it, crisp sports broadcast sound. No announcer, words, whistles or music.",
+    "duration_seconds": 2.75,
+    "prompt_influence": 0.48,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "282c15b15277f1440e44a149a25e73e3"
+  }
+}

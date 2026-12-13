@@ -1,0 +1,15 @@
+{
+  "body": {
+    "model_id": "music_v2_5",
+    "prompt": "Original instrumental arcade soccer special move stinger. 1990s Japanese sports anime, punchy, melodic, dramatic, ultra-tight band. Jade lion. Spiraling shamisen glissando, sparkling gold bell notes over heroic low brass and a quick tom run. Bold, playful pentatonic tune. Launch immediately into the hook over driving drums. Rise through the first 1.8 seconds then accelerate into one powerful final hit at 3.0 seconds. End cleanly.  No voice, no audience, no sound effects, no countdown or silence. Crisp game-ready mix.",
+    "music_length_ms": 3600,
+    "force_instrumental": true
+  },
+  "output_format": "auto",
+  "format": "audio/mpeg",
+  "sha256": "7a6ed02b070e122302fde9add04b1b00bf7ab8a96446de00cc558164ffce1012",
+  "ids": {
+    "x-trace-id": "39521942244c5b4c690cbd52f82c8229",
+    "song-id": "o6Ld6IV68av7H6iFLKLw"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "voice_id": "Mv8AjrYZCBkdsmDHNwcB",
+  "body": {
+    "text": "[furious] [shouting] 焼き尽くせぇっ！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "LhzBoUzYo05WY9NeN1xp",
+    "history-item-id": "WLIPC4gJF8QBhrxJ4fKr",
+    "x-trace-id": "4cd4dbee59959f478624be01581a4935",
+    "character-cost": "14"
+  }
+}

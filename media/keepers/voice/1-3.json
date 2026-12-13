@@ -1,0 +1,19 @@
+{
+  "voice_id": "4oeIbMTUt5QeJy4ZX1FC",
+  "body": {
+    "text": "[shouts] 獅子の力だ！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "q9a1UMtNJrjcfUATKPaI",
+    "history-item-id": "2Iyr5DI7n07RJVbmEymC",
+    "x-trace-id": "cacd176b3c46213b188f9e7abaf17ce6",
+    "character-cost": "7"
+  }
+}

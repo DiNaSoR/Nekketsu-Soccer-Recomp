@@ -1,0 +1,196 @@
+/* Original pixel cels for the terraces. A head fits a 16 x 16 grid.
+ * Keep the hair, expression and jaw anchors aligned when changing a pose.
+ * # ink, H/h hair/gloss, f/s skin/shadow, W white, r tongue, C/L/D team colours. */
+#pragma once
+
+static const char fan_hair[][97] = {
+    "....###########."
+    "...#HHhhhhHHHhH#"
+    "..#HHHHHHHHHHHH#"
+    "..#HHHffffHHHH#."
+    "..#HHffffffHH#.."
+    "..#HHfffffffff#.",
+    "...#..##...#...."
+    "..#H##HH###H###."
+    ".##HHhHHhHHhHH#."
+    "#HHHHHHHHHHHHHH#"
+    ".##HHHfHHffHHH#."
+    "..#HHfffHfffHf#.",
+    ".....#######...."
+    "...##HHhhhHH##.."
+    "..#HHHHHHHHHHH#."
+    "###WWWWWWWWWWW#."
+    "#WWWWWWWWWWWWW#."
+    "###HHfffffffff#.",
+    "......######...."
+    "....##ffffff##.."
+    "...#ffWWffffff#."
+    "..#ffWffffffff#."
+    "..#fffffffffff#."
+    "..#fffffffffff#.",
+    "..##...######..."
+    ".#HH###HHHHHH##."
+    "#H##HHhhHHhhHHH#"
+    "#H#HHHHHffHHHH#."
+    "##HHHHHffffHHH#."
+    "..#HHHffffffHf#.",
+    "....#########..."
+    "...#CCCCWWCCC#.."
+    "..#CCCCCWWCCCC#."
+    "..#CCCCCCCCCCC#."
+    "..#DDDD#########"
+    "..#HHfffffffff#.",
+    ".....##########."
+    "...##HHhhhHHHHH#"
+    "..#HHHfffHHHHHH#"
+    "..#HHffffffHHH#."
+    "..#HHfffffffH#.."
+    "..#HHfffffffff#.",
+    "..#...#...#..##."
+    "..#####.######H#"
+    ".#HHhH###HhhHH#."
+    "##HHHHHHHHHHHH#."
+    "#HHHHHHHffHHHH#."
+    "###HHfffHfffff#.",
+    ".......########."
+    ".....##HhhHHHhH#"
+    "...##HHHHHHHHHH#"
+    "..#HHHHH#######."
+    "..#HHHffffffff#."
+    "..#HHfffffffff#.",
+    "...#......##...."
+    "..##.####HH##.#."
+    ".#H##HHhhHHHH##."
+    "#HHHHHHHHHHHHH#."
+    ".#HHHffHHffHHf#."
+    "..#HHfffHfffHf#."
+};
+
+static const char fan_eyes[][65] = {
+    ".###Hf##fffff##."
+    "#ff#Hff####f###."
+    "#fsfffWWWW#fWW#."
+    "#fffffWWW##fW##.",
+    ".###Hfffffffff#."
+    "#ff#Hf#fffffff#."
+    "#fsffff###ff###."
+    "#fffffWfffffWf#.",
+    ".###Hfffffffff#."
+    "#ff#H###########"
+    "#fsff#WWW###WW##"
+    "#ffff#####f####.",
+    ".###Hfff###ff##."
+    "#ff#Hff#WW#f#W#."
+    "#fsffffWW##fW##."
+    "#ffffffWW##fW##.",
+    ".###Hfffffffff#."
+    "#ff#Hfff##fff##."
+    "#fsffff#ff#f#f#."
+    "#fffff#fffffff#.",
+    ".###Hf#fffffff#."
+    "#ff#Hff##ffff##."
+    "#fsffffff##f###."
+    "#fffff###fffff#."
+};
+
+static const char fan_jaw[][97] = {
+    ".#sfffffffffff#."
+    "..##fffffffffff#"
+    "...#fffff#####.."
+    "....#sffffffff#."
+    ".....#ssfffff#.."
+    "......#######...",
+    ".#sfff#########."
+    "..##ff#WWWWWW#.."
+    "...#ff#######..."
+    "....#fs#rrr##..."
+    ".....#fs####...."
+    "......######....",
+    ".#sffff#######.."
+    "..##ff#WWWWWW#.."
+    "...#fff#WWW##..."
+    "....#sff###f#..."
+    ".....#sffff#...."
+    "......#####.....",
+    ".#sfffffffffff#."
+    "..##fff#######.."
+    "...#ffff#WWW#..."
+    "....#sfff###f#.."
+    ".....#ssffff#..."
+    "......######....",
+    ".#sff##########."
+    "..##f#WWWWWWW#.."
+    "...#f#########.."
+    "...#ff##rrr##..."
+    "....#ss#rrr#...."
+    ".....#######....",
+    ".#sfffffffffff#."
+    "..##ffff#####..."
+    "...#fff#WWWW#..."
+    "....#ff#####...."
+    ".....#ss#rr#...."
+    "......######...."
+};
+
+static const char fan_back[][145] = {
+    "..#HHHHHHHHHHH#."
+    ".#HHHHHHHHHHHH#."
+    "#ffHHHHHHHHHHff#"
+    "#fsHHHHHHHHHHsf#"
+    ".#HHHHHHHHHHHH#."
+    "..#HHHHHHHHHH#.."
+    "...###HH#HH##..."
+    ".....#sssss#...."
+    ".....#######....",
+    "..#fffffffffff#."
+    "..#fffffffffff#."
+    ".#ffffffffffff#."
+    "#fffsffffffsfff#"
+    "#fsfsffffffsfsf#"
+    ".##fsffffffsf##."
+    "...##sffffss#..."
+    ".....#sssss#...."
+    ".....#######...."
+};
+
+static const char fan_jersey[][193] = {
+    "...####ffff##..."
+    "..#WWCC####CW#.."
+    ".#CWWCWWCCWWCC#."
+    "#LCCCCCWWWWCCCC#"
+    "#LCCCCCCWWCCWC#."
+    "#WWCCCCCCCCCCC#."
+    "#DDCCCCCCCCCCC#."
+    ".#DCCCCCCCCCCC#."
+    "..#DCCCCCCCCCC#."
+    "..#DDCCCCCCCCD#."
+    "..#WWWWWWWWWWW#."
+    "..#############.",
+    "...####ffff##..."
+    "..#WWCC####CW#.."
+    ".#CWWCWWCCWWCC#."
+    "#LCCCCCCCCCCCCC#"
+    "#LCCCCCCCCCCCC#."
+    "#WWCCCCCCCCCCC#."
+    "#DDCCCCCCCCCCC#."
+    ".#DCCCCCCCCCCC#."
+    "..#DCCCCCCCCCC#."
+    "..#DDCCCCCCCCD#."
+    "..#WWWWWWWWWWW#."
+    "..#############."
+};
+
+static const char fan_fist[][37] = {
+    ".###.."
+    "#fff#."
+    "#fffs#"
+    "#fsff#"
+    "#sffs#"
+    ".####.",
+    "..###."
+    ".#fff#"
+    "#fffs#"
+    "#sffs#"
+    "#fsss#"
+    ".###.."
+};

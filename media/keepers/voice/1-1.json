@@ -1,0 +1,19 @@
+{
+  "voice_id": "4oeIbMTUt5QeJy4ZX1FC",
+  "body": {
+    "text": "[excited] [shouting] 金色の嵐だ！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "9xgGvHw8pYR0bi4H8WdY",
+    "history-item-id": "vb3oiSzA0K6TemT05HDj",
+    "x-trace-id": "0f5ac06f1279317ca82f26a75fc76bd0",
+    "character-cost": "13"
+  }
+}

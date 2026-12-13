@@ -1,0 +1,157 @@
+/* The play surface owns both the picture and the thumb controls. It disappears
+   with the game dialog. The layout responds to the space left by the game bar. */
+#play-surface {
+  flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column;
+  container: play / size;
+}
+#playfield:not([open]), #playfield:not([open]) #virtual-pad { display: none; }
+#play-surface[inert] #virtual-pad { visibility: hidden; }
+#virtual-pad {
+  --diameter: min(35cqw, 30cqh, 184px);
+  --thumb: 47%;
+  --edge: #3b4e80;
+  --glow: #53dfef;
+  --text: #d9e7ff;
+  position: relative;
+  flex: none;
+  display: grid;
+  align-items: center;
+  justify-content: center;
+  grid-template-columns: var(--diameter) clamp(68px,19cqw,140px) var(--diameter);
+  grid-template-rows: 1fr 1fr;
+  column-gap: min(2.2cqw,24px);
+  row-gap: 8px;
+  padding: clamp(14px,3cqh,26px) 0;
+  background: radial-gradient(ellipse at 50% 120%,#20325975,transparent 65%),
+              linear-gradient(#172445, #0b122b 62%, #090f23);
+  box-shadow: inset 0 1px #697faf55, inset 0 4px #03091d, inset 0 5px #344975;
+  color: var(--text);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#virtual-pad::before {
+  content: ""; position: absolute; top: 2px; left: 50%; transform: translateX(-50%) skewX(-30deg);
+  width: 54px; height: 4px; background: repeating-linear-gradient(90deg,#ecbf43 0 14px,transparent 14px 19px);
+}
+#virtual-pad button {
+  border: 0;
+  display: grid; place-items: center; align-content: center;
+  margin: 0; padding: 0; line-height: 1; font-weight: 800; text-transform: uppercase;
+  touch-action: none; -webkit-tap-highlight-color: transparent;
+  transition: translate 65ms ease-out, filter 80ms, box-shadow 80ms;
+  font-family: var(--ui);
+}
+#virtual-pad button > *, .pad-stick * { pointer-events: none; }
+#virtual-pad button:is(:active,.pressed) { translate: 0 3px; filter: brightness(1.27); transition: none; }
+.grip { display: contents; }
+.pad-stick, .face-zone {
+  position: relative; width: var(--diameter); height: var(--diameter);
+  grid-row: 1/3; touch-action: none;
+}
+.pad-stick { grid-column: 1; cursor: grab; }
+.pad-stick.moving { cursor: grabbing; }
+.stick-gate {
+  position: absolute; inset: 2.5%; border-radius: 50%;
+  background: radial-gradient(circle,#263c66 0%,#0f1b37 52%,#050b20 68%,#283b61 69%,#1a2749 72%);
+  border: 1px solid #506796;
+  box-shadow: 0 1px 1px #718cb255, 0 -2px 1px #080d20, 0 0 0 3px #070e23,
+    0 0 0 4px #526b9744, inset 0 3px 10px #000a;
+}
+.stick-gate::before {
+  content: ""; position: absolute; inset: 9%; border-radius: 50%;
+  border: 1px dashed #769cd060;
+}
+.stick-gate i {
+  position: absolute; top: 50%; left: 50%; width: 5%; height: 50%;
+  transform-origin: 50% 0; transform: translateX(-50%) rotate(var(--angle,0deg));
+}
+.stick-gate i::before {
+  content: ""; display: block; position: absolute; bottom: 6%; width: 100%; aspect-ratio: 1.5;
+  background: #96abd4; clip-path: polygon(0 0,100% 0,50% 100%);
+}
+.stick-gate i:nth-child(1) { --angle: -90deg; }
+.stick-gate i:nth-child(2) { --angle: -45deg; }
+.stick-gate i:nth-child(4) { --angle: 45deg; }
+.stick-gate i:nth-child(5) { --angle: 90deg; }
+.stick-gate i:nth-child(6) { --angle: 135deg; }
+.stick-gate i:nth-child(7) { --angle: 180deg; }
+.stick-gate i:nth-child(8) { --angle: 225deg; }
+.stick-gate i:nth-child(even)::before { scale: .68; opacity: .6; }
+.stick-gate i.lit { filter: drop-shadow(0 0 4px #41ffff); }
+.stick-gate i.lit::before { background: #8ffeff; scale: 1.25; opacity: 1; }
+.stick-thumb {
+  position: absolute; top: 50%; left: 50%; width: var(--thumb); aspect-ratio: 1; border-radius: 50%;
+  translate: -50% -50%; will-change: transform;
+  background: radial-gradient(circle at 50% 100%, #43587b 0%,transparent 63%),
+              linear-gradient(#536c99,#2a3b5e 16%,#142241 85%,#2b4169);
+  box-shadow: inset 0 1px 2px #d1e3ff9e,0 4px 0 #0c1531,0 7px 11px #010413cc,0 0 0 2px #0a1125;
+  transition: transform 145ms cubic-bezier(.2,.88,.25,1.18), box-shadow 90ms;
+}
+.moving .stick-thumb {
+  transition: none;
+  box-shadow: inset 0 1px 2px #d1e3ff9e,0 4px 0 #0c1531,0 7px 10px #01041a99,0 0 0 2px var(--glow),0 0 16px #40cdec55;
+}
+.stick-thumb::before, .stick-thumb::after {
+  content: ""; position: absolute; inset: 12%; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 110%,#3e5178,#1d2f52 65%,#182849);
+  box-shadow: inset 0 2px 4px #050b20aa,0 1px #8ca9cf66;
+}
+.stick-thumb::after {
+  inset: 25%; background: radial-gradient(circle,#a8c6f24f 1px,transparent 1.5px) 50% 50%/6px 6px;
+  box-shadow: none;
+}
+.face-zone { grid-column: 3; }
+.action-key {
+  --base: #1560cb; --cap: #418df8; --rim: #0a3c88;
+  position: absolute; width: 52%; aspect-ratio: 1; border-radius: 50%;
+  font-size: clamp(10px,calc(var(--diameter)*.079),14px); letter-spacing: .055em;
+  gap: 4%; color: #fff; text-shadow: 0 1px 1px #05071570;
+  background: radial-gradient(ellipse at 46% -10%, #ffffff36,transparent 63%),linear-gradient(165deg,var(--cap),var(--base) 80%);
+  box-shadow: inset 0 2px 1px #fff8,inset 0 -2px 2px #0002,0 4px 0 var(--rim),0 2px 0 6px #070d22,0 4px 0 6px var(--edge),0 9px 14px #0008;
+}
+.action-key svg { width: calc(var(--diameter)*.17); fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; }
+.action-key.shoot { --cap: #fa6859; --base: #cb3040; --rim: #821f36; top: 3%; left: 0; }
+.action-key.pass { bottom: 7%; right: 0; }
+#virtual-pad .action-key.pressed { box-shadow: inset 0 2px 7px #0005,0 0 0 3px #dce9ff,0 0 24px var(--cap); }
+.aux-key, .combo-key {
+  border-radius: 30px; color: #e3eeff;
+  font-size: clamp(10px,calc(var(--diameter)*.08),13px); letter-spacing: .07em;
+  background: linear-gradient(#374c76,#233353);
+  box-shadow: inset 0 1px #728bc3,0 3px 0 #121c34,0 1px 0 3px #050c21,0 3px 0 3px #435887;
+}
+.aux-key { grid-column: 2; place-self: end center; width: min(100%,104px); height: clamp(34px,calc(var(--diameter)*.26),45px); }
+.aux-key[data-key=start] { grid-row: 2; align-self: start; margin-top: 6px; color: var(--gold); }
+.aux-key[data-key=select] { grid-row: 1; }
+.combo-key { position: absolute; left: 1%; bottom: 9%; height: 24%; width: 38%; }
+#virtual-pad :is(.aux-key,.combo-key).pressed { background: #3a5787; box-shadow: 0 0 0 2px var(--glow); }
+@media (prefers-reduced-motion: reduce) {
+  #virtual-pad button,.stick-thumb { transition: none; }
+}
+@media (hover: hover) {
+  #virtual-pad button:hover:not(.pressed) { filter: brightness(1.12); }
+}
+
+/* When there is room next to the pitch, use the side margins for both hands. */
+@container play (min-aspect-ratio: 3/2) or ((max-height: 450px) and (orientation: landscape)) {
+  #play-surface > .pitch-area:has(+ #virtual-pad:not([hidden])), #virtual-pad {
+    --wing: clamp(104px,16cqw,245px);
+  }
+  .pitch-area:has(+ #virtual-pad:not([hidden])) { margin-inline: var(--wing); }
+  #virtual-pad {
+    --diameter: min(calc(var(--wing) * .82), 56cqh, 184px);
+    position: absolute; inset: 0; display: flex; justify-content: space-between;
+    padding: 0; pointer-events: none; background: none; box-shadow: none;
+  }
+  #virtual-pad::before { display: none; }
+  .grip {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    width: var(--wing); height: 100%; gap: clamp(14px,4cqh,38px);
+    background: radial-gradient(ellipse at center,#1a2b4e80,transparent 71%);
+    padding-top: min(15cqh,96px);
+  }
+  .grip .aux-key { align-self: center; width: min(72%,104px); margin: 0; }
+  .pad-stick, .face-zone, .aux-key { pointer-events: auto; }
+}

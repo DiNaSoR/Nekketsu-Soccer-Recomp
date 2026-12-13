@@ -1,0 +1,15 @@
+{
+  "body": {
+    "model_id": "music_v2_5",
+    "prompt": "Original instrumental arcade soccer special move stinger. 1990s Japanese sports anime, punchy, melodic, dramatic, ultra-tight band. Solar dragon. Heroic rising brass triplets, fiery electric guitar octave run, taiko and a soaring major power chord. Launch immediately into the hook over driving drums. Rise through the first 1.8 seconds then accelerate into one powerful final hit at 3.0 seconds. End cleanly.  No voice, no audience, no sound effects, no countdown or silence. Crisp game-ready mix.",
+    "music_length_ms": 3600,
+    "force_instrumental": true
+  },
+  "output_format": "auto",
+  "format": "audio/mpeg",
+  "sha256": "2e111342444936d351908a8230f8421ac9568b77d43526cd6a7aa1e4deb76bf2",
+  "ids": {
+    "x-trace-id": "de61952f34e0aeb68457dea08b974ae8",
+    "song-id": "PWF44pPprTtzHaqDY6WO"
+  }
+}

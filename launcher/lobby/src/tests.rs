@@ -540,7 +540,8 @@ fn browsers_on_this_pc_see_a_room() {
     let ours = |list: &[RoomInfo]| list.iter().find(|r| r.address == address).cloned();
     let within = Duration::from_secs(3);
 
-    let list = wait_for_list(&rooms1, within, |l| ours(l).is_some()).expect("browser 1 lists the room");
+    let measured = |l: &[RoomInfo]| ours(l).is_some_and(|r| r.ping_ms.is_some_and(|ms| ms > 0));
+    let list = wait_for_list(&rooms1, within, measured).expect("browser 1 measures the room");
     let room = ours(&list).unwrap();
     assert_eq!(
         (room.room_name.as_str(), room.host_name.as_str(), room.room_code.clone(), room.build.as_str()),
@@ -548,9 +549,10 @@ fn browsers_on_this_pc_see_a_room() {
     );
     assert_eq!((room.players, room.members, room.phase, room.compatible), (0, 0, Phase::Lobby, true));
     assert!(room.age_ms < 1500, "{}", room.age_ms);
-    wait_for_list(&rooms2, within, |l| ours(l).is_some()).expect("browser 2 lists it too");
+    wait_for_list(&rooms2, within, measured).expect("browser 2 measures it too");
     let other = wait_for_list(&rooms3, within, |l| ours(l).is_some()).expect("browser 3 lists it too");
     assert!(!ours(&other).unwrap().compatible, "another build cannot play");
+    assert_eq!(ours(&other).unwrap().ping_ms, None);
 
     // The room's changes follow without waiting for the next second.
     let mut ken = Probe::host(&server, "Kenny");

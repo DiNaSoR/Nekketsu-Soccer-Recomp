@@ -1,0 +1,19 @@
+{
+  "voice_id": "eRD4wLHoHH7P30TZIexm",
+  "body": {
+    "text": "[angry] [shouts] 大波よ、砕け！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "TCeECeizBiCEoZUIJ14e",
+    "history-item-id": "3MCDOSDy5JXn9Yhqr55U",
+    "x-trace-id": "395c80b0558024e79db10a1bbf1b37cd",
+    "character-cost": "12"
+  }
+}

@@ -133,7 +133,7 @@
     engine: 'packaged',
     native: firstRun ? { state: 'unavailable', done: 0, total: 0, message: null } : { state: 'compiling', done: 37, total: 112, message: null },
     hasPlace: !firstRun,
-    version: '1.0',
+    version: '0.12.0',
     build: BUILD,
     root: 'C:\\Games\\Nekketsu-Soccer-Recomp',
   };
@@ -357,9 +357,10 @@
   function fullTime(reason) {
     if (!room) return;
     const slot = slotOfMe();
+    const score = scenario === 'final-whistle' ? [3, 1] : scenario === 'playing' ? [0, 2] : [1, 1];
     if (slot != null) {
       emit('engine-exited', { code: 0, back: true, online: true });
-      emit('match', { phase: 'ended', slot, reason });
+      emit('match', { phase: 'ended', slot, reason, score });
     }
     room.phase = 'lobby';
     room.matchesPlayed += 1;
@@ -369,9 +370,8 @@
     }
     push();
     /* The room's own result line follows a moment later, as each engine reports. */
-    const goals = () => [0, 0, 1, 1, 1, 2, 2, 3, 4][Math.floor(Math.random() * 9)];
     after(300, () => {
-      sys('Full time: ' + teamName(room.rules.homeTeam) + ' ' + goals() + ' - ' + goals() + ' ' + teamName(room.rules.awayTeam) + '.');
+      sys('Full time: ' + teamName(room.rules.homeTeam) + ' ' + score[0] + ' - ' + score[1] + ' ' + teamName(room.rules.awayTeam) + '.');
       push();
     });
   }
@@ -591,8 +591,8 @@
       countdown();
     },
     open_folder: (a) => {
-      need(a.what === 'root' || a.what === 'diagnostics', 'open_folder: what must be root or diagnostics');
-      console.info('[mock] would open', a.what === 'root' ? status.root : status.root + '\\diagnostics');
+      need(['root', 'diagnostics', 'licenses'].includes(a.what), 'open_folder: unknown folder');
+      console.info('[mock] would open', a.what === 'root' ? status.root : status.root + '\\' + a.what);
     },
     open_url: (a) => {
       need(a.url === 'https://ters.co' || a.url === 'https://ters.co/', 'open_url: unsupported url');

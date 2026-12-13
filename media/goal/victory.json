@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "music_v2_5",
+    "prompt": "Upbeat energetic 16-bit arcade sports victory jingle in D major, 180 BPM, eight rapid distinct notes of an ascending staccato square wave synth melody over a driving snare, warm bass and joyful bright Japanese pop brass chords. A complete two-bar melody and triumphant final hit with a short sparkling release. Straight into the catchy melody at full energy. Instrumental.",
+    "force_instrumental": true,
+    "music_length_ms": 3250
+  },
+  "format": "auto",
+  "ids": {
+    "song-id": "VeIFuMP9xHLynkSBE5pN",
+    "x-trace-id": "57c560f2f9b5cb4899df4ddc7882a33f"
+  }
+}

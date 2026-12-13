@@ -1,0 +1,6 @@
+Use case: stylized-concept
+Asset type: raw full bleed texture for the playing surface in a deluxe Japanese 2D pixel art soccer game.
+Primary request: A smooth wide honey-gold BEACH SAND playing surface. Fine shallow wind ripples along a few subtle curved ribbons of windblown sand, delicate orange-yellow contact shadows and a few tiny cream shell glints, many quieter areas of smooth sand. No ocean, dunes, footprints or larger objects.
+Composition: ONLY the material filling every pixel, flat orthographic overhead map, same scale and detail everywhere from edge to edge. Horizontal wide rectangle of the same ground, one single surface. The visible area spans 100 meters. Tiny tactile details on a broad quiet foundation for legible fast-moving player sprites.
+Style: beautifully handcrafted high-end 2D arcade pixel art, crisp clusters of two to five pixels, selective highlights, lush atmosphere. Fine variation in local color. Even daylight. Preserve a rich middle value range. No photography, no blur, no gritty visual noise, no strong spotlight.
+Constraints: Zero white markings, zero lines of a football field, no pitch graphics, no center circle, no goals, no other constructions, no figures, no equipment. No borders, no horizon or sky. No text. Surface material only.

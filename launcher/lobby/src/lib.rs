@@ -213,6 +213,9 @@ pub struct RoomInfo {
     pub compatible: bool,
     /// Since its last announcement.
     pub age_ms: u64,
+    /// Measured round trip to the announcing host, when it supports discovery pings.
+    #[serde(default)]
+    pub ping_ms: Option<u32>,
 }
 
 /// What one seated player runs when the host kicks off.

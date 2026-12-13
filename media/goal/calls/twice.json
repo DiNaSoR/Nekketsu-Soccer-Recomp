@@ -1,0 +1,18 @@
+{
+  "body": {
+    "text": "[excited] [shouts] ゴール！ [shouting] ゴオオオオーーーーールッ！！！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "txyLe6bKSoBmqVNjAnZF",
+    "history-item-id": "NQwQN4N72WvhGTWpkVWg",
+    "x-trace-id": "12c7fc368b06b4753713028b299f9e56"
+  },
+  "voice_id": "D3L9PtKnIVJXdgK444Ey"
+}

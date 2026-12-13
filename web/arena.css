@@ -1,0 +1,109 @@
+/* World league and replay screens use the same shirts and badges as the HUD. */
+.arena-bar{display:grid;grid-template-columns:1.35fr 1fr 1fr .82fr;gap:9px;margin:1px 0 16px}
+.arena-bar .btn {color:#fff;font:900 italic clamp(14px,1.5vw,22px)/1 var(--ui);text-transform:uppercase;min-height:53px;padding:5px;gap:8px;border:2px solid #5d7199;box-shadow:0 4px #131b33;background:linear-gradient(115deg,#213765,#13234f)}
+.arena-bar .fast-play {background:linear-gradient(110deg,#ffed73,#ffbe29);border-color:#fff195;color:#171128;box-shadow:0 4px #a65814}
+.arena-bar .fast-play::before{content:"";display:block;width:14px;height:23px;clip-path:polygon(50% 0,100% 0,65% 44%,100% 44%,0 100%,30% 55%,0 55%);background:currentColor}
+.arena-bar .ladder-play {background:linear-gradient(130deg,#8128e3,#4032a5);border-color:#ac94ff;box-shadow:0 4px #431178}
+.arena-bar .ladder-play::before{content:"";width:20px;height:18px;clip-path:polygon(0 8%,27% 37%,50% 0,73% 37%,100% 8%,86% 82%,15% 82%,17% 89%,86% 89%,86% 100%,14% 100%);background:#ffdb60}
+.arena-bar .btn:hover:not(:disabled){color:#151e39;background:#ffe177}
+.arena-bar .btn:is(:hover,:focus-visible){border-color:white;filter:brightness(1.12);outline:2px solid #ffdf5a;outline-offset:2px}
+.arena-panel{color:#f8faff;background:radial-gradient(ellipse at 5% 100%,#21387280,transparent 65%),repeating-linear-gradient(120deg,#14224a55 0 5px,#040c2300 5px 19px),#0a1230;border:2px solid #849cf2;box-shadow:inset 0 0 0 5px #0a102a,0 0 0 4px #02061c,0 7px 0 4px #030711;padding:clamp(12px,2.3vh,28px);font:600 16px/1.4 var(--ui);margin:auto;max-height:92dvh;max-width:94vw;overflow:auto;color-scheme:dark}
+.arena-panel::backdrop{background:#01071ddc}
+.arena-panel [hidden],#instant[hidden],#end-training[hidden],.final-extras [hidden]{display:none!important}
+.arena-panel h2,.arena-panel h3,.arena-panel p{margin:0}
+.arena-panel h2,.arena-panel h3{font-style:italic;line-height:1.08}
+.arena-panel :is(input,select){font:700 16px var(--ui);background:#111e40;color:white;border:2px solid #53689a;padding:9px;min-width:0}
+.arena-panel button:focus-visible{outline:3px solid #ffe164;outline-offset:1px}
+.hub{width:min(1050px,93vw)}
+.league-head,.reel-head,.league-head nav,.player-actions,.queue-actions,.division-list{display:flex;align-items:center;gap:10px}
+.league-head{border-bottom:2px solid #405686;padding-bottom:12px;margin-bottom:14px}
+.league-head nav{flex:1;justify-content:center}
+.league-head nav button{background:transparent;border:none;padding:10px;font:900 italic 17px var(--ui);text-transform:uppercase;color:#acbde2}
+.league-head nav button[aria-pressed=true]{color:#ffe155;box-shadow:inset 0 -3px currentColor}
+.league-line{color:#c1ceed;font-size:14px;line-height:1.4;margin-top:12px}
+.profile-layout,.hunt[open]{display:grid;grid-template-columns:35% minmax(0,1fr);gap:3%}
+.league-hero,.queue-kit{min-height:220px;position:relative;overflow:hidden;background:linear-gradient(135deg,#0b0e3488,transparent),repeating-linear-gradient(120deg,#12154220 0 8px,transparent 8px 14px),var(--team,#1666ad);clip-path:polygon(0 0,100% 0,87% 100%,0 100%)}
+.league-hero img,.queue-kit img{height:135%;width:94%;object-fit:contain;object-position:center top;position:absolute;top:1%}
+.league-hero strong{position:absolute;bottom:6%;left:0;background:#060b23;padding:4px 8%;font:900 italic clamp(16px,2.4vw,30px) var(--ui);text-transform:uppercase;border-left:5px solid var(--team)}
+.player-info{padding:2% 2% 2% 0;display:flex;flex-direction:column;justify-content:center;gap:13px;min-width:0}
+.player-info h2,.queue-actions+h2,.hunt h2,.league-auth h2{font-size:clamp(24px,3.2vw,44px);overflow-wrap:anywhere}
+.player-info p,.hunt p,.league-auth p{color:#c7d5f8}
+.league-kicker,.hunt small{color:#92fbe5;font-size:13px;letter-spacing:.16em;text-transform:uppercase;font-weight:900}
+.avatar-choices{display:flex;gap:8px}
+.avatar-option{width:clamp(53px,7vw,92px);aspect-ratio:1.08;overflow:hidden;background:#243360;border:2px solid #405383}
+.avatar-option[aria-pressed=true]{border-color:#ffea8d;background:#f2952e}
+.avatar-option img{width:100%;height:155%;object-fit:contain;object-position:top}
+.league-auth{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;max-width:700px;margin:4% auto}
+.league-auth input,.league-auth p{flex-basis:100%}
+.division{font-style:italic;font-weight:900;font-size:20px;text-transform:uppercase}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.stat-grid>div{display:grid;padding:7px 10px;background:#192b56;border-left:2px solid #5c84c1}
+.stat-grid strong{color:#ffda51;font:900 23px var(--ui)}
+.stat-grid small{font-size:13px}
+.player-actions,.queue-actions{flex-wrap:wrap}
+.division-list{justify-content:space-around;font-size:14px}
+.ladder{margin-top:16px;max-height:57dvh;overflow:auto}
+.ladder-row{display:grid;grid-template-columns:6% 23% 14% 14% 10% 10% 14% 9%;align-items:center;padding:4px 8px;min-width:580px;border-bottom:1px solid #254179;text-align:center}
+.ladder-row.head{position:sticky;top:0;z-index:2;background:#263d73;color:#e4ebff;font-weight:800;font-size:13px}
+.ladder-row.mine{background:#0d554f}
+.ladder-row>span:last-child,.ladder-row>strong{font-weight:900;color:#ffdc61}
+.leader{display:flex;align-items:center;gap:8px;overflow:hidden}
+.leader img{width:36px;height:36px;object-fit:cover;object-position:top}
+.leader bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty-season{padding:8%;text-align:center}
+.skill-title{padding:3px 0 15px;color:#ffe17c}
+.power-list{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+.power-card{text-align:center;background:#111d40;border-top:3px solid var(--team);padding:12px}
+.power-card img{max-width:100%;height:clamp(48px,14vh,116px);display:block;margin:0 auto 5px;filter:drop-shadow(0 3px 5px #05051b)}
+.power-card h3{font-size:clamp(16px,1.6vw,22px);color:var(--team);margin:7px 0}
+.power-card p{font-size:14px;color:#d0defd}
+.hunt{width:min(730px,94vw)}
+.hunt section{display:grid;gap:14px;padding:5% 0;align-content:center}
+#hunt-time{font:900 italic 37px/1 var(--ui);font-variant-numeric:tabular-nums;color:#ffdc55}
+#hunt-note{font-size:15px}
+#instant{position:absolute;right:1.4%;bottom:3%;width:min(29cqw,48cqh);border:2px solid #fff0a5;box-shadow:0 4px #090f25,0 0 0 3px #07112a;image-rendering:pixelated;pointer-events:none}
+#reel{width:min(1050px,94vw,136dvh);padding:10px 15px}
+.reel-head{justify-content:space-between}
+#reel-screen{display:block;width:100%;max-height:calc(92dvh - 130px);aspect-ratio:16/9;object-fit:contain;margin:8px 0;background:black;image-rendering:pixelated}
+#reel-note,.verdict,#link-warning{color:#ffdd69;font-weight:900}
+#reel-select{flex:1}
+.final-extras{display:flex;gap:8px}
+.final-extras .btn{min-height:30px;font-size:clamp(11px,1.2cqw,20px);padding:5px 9px}
+.auto-duel :is(#kickoff-btn,#ready-btn,#room-code,#bench,.kick,#rival-bar){display:none!important}
+.auto-duel .room-actions .why{font-size:14px}
+@media(max-height:560px),(max-width:800px){
+ .arena-bar{gap:6px;margin:0 0 10px}
+ .arena-bar .btn{min-height:35px;font-size:13px;gap:4px;padding:3px}
+ .arena-bar :is(.fast-play,.ladder-play)::before{width:12px;height:13px}
+ .arena-panel{font-size:13px;padding:10px}
+ .arena-panel .btn,.final-extras .btn{font-size:12px;padding:6px 8px;min-height:32px}
+ .league-head{padding-bottom:7px;margin-bottom:8px}
+ .league-head nav button{font-size:13px;padding:7px}
+ .league-hero,.queue-kit{min-height:158px}
+ .league-line{font-size:12px;margin-top:7px}
+ .profile-layout{grid-template-columns:26% minmax(0,1fr)}
+ .player-info{gap:6px;padding:0 1% 0 0}
+ .player-info p,.power-card p,.division-list{font-size:12px}
+ .avatar-option{width:50px}
+ .league-kicker{font-size:11px}
+ .league-hero strong{font-size:15px}
+ .player-info h2{font-size:22px}
+ .stat-grid>div{padding:3px 6px}
+ .stat-grid strong{font-size:18px}
+ .arena-panel :is(input,select){padding:5px}
+ .skill-title{font-size:18px;padding:0 0 9px}
+ .power-card{padding:5px}
+ .power-list{gap:5px}
+ .power-card h3{font-size:15px}
+ .ladder{margin-top:6px;max-height:54dvh}
+ .ladder-row{min-width:536px;font-size:12px}
+ .ladder-row.head{font-size:11px}
+ .ladder-row img{width:27px;height:27px}
+ .hunt section{padding:1%;gap:9px}
+ #reel-screen{max-height:calc(92dvh - 108px)}
+ .reel-head{gap:6px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .queue-kit:after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 34%,#fff5 46%,transparent 58%);animation:league-sweep 2.4s infinite}
+ @keyframes league-sweep{from{translate:-100%}to{translate:100%}}
+}

@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "A full football stadium crowd exploding into a massive sustained ecstatic CHEER after a goal. A broad enveloping wave of tens of thousands of supporters roaring in unison with handclaps. Huge stadium reverb, high energy throughout, live sports broadcast atmosphere. Crowd only, no announcer, no words or music.",
+    "duration_seconds": 2.75,
+    "prompt_influence": 0.52,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "e71ce9ca74a521533c96374ea85f6808"
+  }
+}

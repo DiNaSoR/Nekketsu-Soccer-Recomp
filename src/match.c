@@ -173,3 +173,18 @@ bool nsr_match_over(void)
     cyc_cpu_state(&s_cpu);
     return modes();
 }
+
+/* The two score counters are packed decimal, 00..99, and survive the
+ * result screen. Both players use the same order, regardless of camera. */
+int nsr_final_score(void)
+{
+    const uint8_t *ram = cyc_cpu_ram();
+    if (!s_kicked_off || ram[0x50E] || ram[0x50F]) return -1;
+    int score = 0;
+    for (int i = 0; i < 2; ++i) {
+        unsigned goals = ram[0x50B + i];
+        if ((goals & 15) > 9 || (goals >> 4) > 9) return -1;
+        score = score * 100 + 10 * (goals >> 4) + (goals & 15);
+    }
+    return score;
+}

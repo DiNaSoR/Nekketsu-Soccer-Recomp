@@ -1,0 +1,18 @@
+{
+  "body": {
+    "text": "[excited] [shouting] 決まったぁ！ ゴオオオオーーーールッ！！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.31,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "ZYEp33X9BR5kSDBotLbD",
+    "history-item-id": "eCWaERb5EcvlPuMsD9YC",
+    "x-trace-id": "c7c9378ea86863df4a2f6cf5064e955e"
+  },
+  "voice_id": "Mv8AjrYZCBkdsmDHNwcB"
+}

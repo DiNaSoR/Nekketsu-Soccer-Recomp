@@ -1,0 +1,15 @@
+{
+  "voice_id": null,
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "Supernatural shadow fox leaps out with a piercing short wild fox cry, three very rapid cutting whooshes and a sharp glassy lunar ring fading into the night. Punchy polished anime arcade game special effect, no speech, no music.",
+    "duration_seconds": 1.45,
+    "prompt_influence": 0.49,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "e8933e9b86ab0cb3e29f4af92fa65665",
+    "character-cost": "18"
+  }
+}

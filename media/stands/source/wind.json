@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "Open-air gentle gusts moving through long grass and rustling fabric stadium flags in the distance. Constant soft airy wind bed, warm and natural. A few subtle cloth flaps. No people, no voices, birds, thunder, music or loud impacts. Seamless loop.",
+    "duration_seconds": 8,
+    "prompt_influence": 0.47,
+    "loop": true
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "1d6cac9dcba2fcc7275e143bd1c45f97"
+  }
+}

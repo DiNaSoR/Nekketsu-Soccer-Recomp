@@ -271,11 +271,39 @@ On 2026-12-11, eight character/hero assets (`captain-0..4.webp`, `keyart.webp`, 
 
 On 2026-12-11, OpenAI image generation redrew `captain-0.webp` using the v2.1 launcher captain as the character reference and the three covers in `launcher/image-refreances/` as print and palette references. The new portrait then served as the character reference for `keyart.webp`. The lobby seat panel and VS screen share the transparent 800x1100 portrait. The opaque 1920x1088 title illustration keeps the volley on the right, with margins for parallax and clear space for the live logo and menu. The other 25 images are unchanged from v2.1.
 
-### Current set: supplied title and captain
+### Current cover and team portraits
 
-All 27 launcher WebPs were replaced. The title screen uses the author's revised `launcher/image-refreances/title.jpg` directly, including its red-headband captain, ball and stadium. The whole JPEG is scaled proportionally to 1920x1080 and saved as lossless `keyart.webp`, repeating the top and bottom edge rows by four pixels each to fit the 1920x1088 canvas. Nothing is cropped or redrawn on the title screen. The insertable cartridge label, the CRT room's wall poster and pennant, and the two cartridge labels on the table use crops of that same JPEG. `captain.png` supplies the Nekketsu portrait in the lobby and VS screen: its existing alpha is preserved and the waist is aligned with the bottom of the portrait slot. The launcher embeds the WebPs, not the source JPEG, PNG or reference covers.
+The v0.09.3 portraits follow the five schools in kickoff order. Nekketsu wears white with blue trim and keeps his swept forelock without a headband. Shichifuku has a shaved head and a green outfield kit. Shiguma has a black pompadour and his original purple stripes. Ipponzuri wears red and retains his white headband. Hattori wears purple and makes a ninja hand sign below his red scarf. The original references in `launcher/image-refreances/` remain unchanged.
 
-The other illustrations were made with the built-in OpenAI image tool, using the three cover references for their inkwork and palette and the launcher's existing designs for team identities and hardware. The five school badges use typeset kanji; the six field thumbnails retain the 192x128 pixel grid, integer scaling and lossless encoding. `ui/assets/img/manifest.json` records final sizes, alpha coverage, CRT glass bounds, console slot and gamepad button positions.
+The v0.09.3 cover came from the author's `title.jpg`, scaled to 1920×1080 with four edge rows repeated above and below. Two masked edits restored the hairline and the sky behind the ear, then changed the shirt and shorts. This cover and the Nekketsu portrait served as references for the v0.09.4 illustration.
+
+The supplied portraits are the identity references. Each 1280×1760 cutout is framed and reduced to 800×1100 at WebP quality 90. The lobby, matchup and results screens share these portraits. Run `node tools/pack-hud.mjs` with FFmpeg available to refresh the in-match portraits in `media/hud/teams.bin` before building the web and Windows engines.
+
+These edits used Azure `gpt-image-2.5-sunburst` at high quality. Prompts, masks, source renders and request metadata are in `media/captain/`. Only the finished WebPs and packed match graphics ship.
+
+| Edit | Prompt | Request ID |
+| --- | --- | --- |
+| Portrait and stance | `captain-0-v2.txt` | `2928e3c5-dc83-4fee-a02a-962588d2c39c` |
+| Portrait hairline | `bare-hair.txt` | `e7ebe9dc-ca28-403e-9e06-5a9f9b361ee8` |
+| Cover hairline and sky | `cover.txt` | `6bfcd452-8085-4429-b68f-71e03094c33c` |
+| Nekketsu white kit | `kits/captain-0.txt` | `a475aaf9-91a1-4ec3-944a-bc3265eb57ef` |
+| Shichifuku outfield player | `kits/captain-1.txt` | `72b8c28c-25c3-4e67-b5af-9080e3cbf420` |
+| Shiguma pompadour | `kits/captain-2.txt` | `92786270-1303-4f12-9b39-21ddaa612ce2` |
+| Ipponzuri red kit | `kits/captain-3.txt` | `d927bd19-0bea-4929-be99-182c96ebd998` |
+| Hattori pose and purple kit | `kits/captain-4.txt` | `14b9da01-3fb4-4a7b-b601-9d3bc13df958` |
+| Cover kit | `kits/cover.txt` | `4b5df528-3280-4227-a46b-36ebab89793f` |
+
+### Cover, school crests and trophy in v0.09.4
+
+The review of all 29 launcher images led to nine replacement WebPs. The new cover matches the captain's inkwork, blue trim and uncovered hairline. The cover appears on the title screen, the insertable cartridge, both cartridges on the table, the room poster and the pennant. The room and cartridge retain their alpha channels and use WebP quality 91. The new trophy and five crests use the same ink shading and gold highlights. The school characters in kickoff order are 熱, 福, 魔, 釣 and 忍.
+
+`media/captain/print/` holds the 1920×1088 cover, 1008×1296 trophy and five 1024×1024 crests. Each PNG has an adjacent JSON record with the prompt, references, settings, checksum and Azure request ID for `gpt-image-2.5-sunburst` at high quality. The existing five portraits also serve as the references for the [counter scenes](../media/counter/README.md).
+
+The earlier illustrations used the three cover references for their inkwork and palette and the launcher's existing designs for team identities and hardware. The six field thumbnails retain the 192×128 pixel grid, integer scaling and lossless encoding. `app/ui/assets/img/manifest.json` records final sizes, alpha coverage, CRT glass bounds, console slot and gamepad button positions.
+
+### Guardian shields in v0.09.5
+
+The five [school guardians](../media/counter/README.md) appear on the team picker, matchup and result screens and on the live scoreboard. Their shields replace the five v0.09.4 crests. Each keeps its school's kanji and uses the same creature as the counter scene. The new art used Azure `gpt-image-2.5-sunburst` at high quality. The original 1024 × 1024 transparent shields, prompts, reference paths and request records are under `media/counter/guardians/`. The launcher uses 512 × 512 WebPs encoded at quality 92.
 
 ## Launcher audio - provenance
 

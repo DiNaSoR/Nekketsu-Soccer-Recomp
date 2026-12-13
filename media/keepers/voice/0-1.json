@@ -1,0 +1,19 @@
+{
+  "voice_id": "Mv8AjrYZCBkdsmDHNwcB",
+  "body": {
+    "text": "[excited] [shouting] 昇れ、炎の竜！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "cyzn2msHlsIrMwHGktHx",
+    "history-item-id": "rNNDc2pGZ31IBMR5Yfuz",
+    "x-trace-id": "7e3a11503ad5a4b27ca5dce43edf6a9f",
+    "character-cost": "14"
+  }
+}

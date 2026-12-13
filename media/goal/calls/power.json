@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "music_v2_5",
+    "prompt": "An original three second Japanese arcade football victory sting. Instantly exploding into big triumphant electric guitar octave hooks, a tight rock snare flam and bass, then a bold rising major chord and cymbal choke at two seconds, with a short sparkling ring out. Energetic and joyful, 184 bpm. Compact TV sport bumper, punchy clean studio mix, instrumental only, no crowd or voices.",
+    "force_instrumental": true,
+    "music_length_ms": 3000
+  },
+  "format": "auto",
+  "ids": {
+    "song-id": "JlEGLjOLiNjbshpGMREm",
+    "x-trace-id": "c2306d73fd73c37256bfcb06519b43bb"
+  }
+}

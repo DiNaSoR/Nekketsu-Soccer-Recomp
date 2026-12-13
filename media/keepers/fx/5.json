@@ -1,0 +1,15 @@
+{
+  "voice_id": null,
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "Goalkeeper catches an impossible soccer shot. Padded glove whump, compressed air sucked inwards, a fast rising electric arcade charge ending in a violent double-fisted punch. Punchy polished anime arcade game special effect, no speech, no music.",
+    "duration_seconds": 1.2,
+    "prompt_influence": 0.49,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "8f25c5d9d6e0d8ac2d79659d99a9b759",
+    "character-cost": "15"
+  }
+}

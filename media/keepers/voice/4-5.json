@@ -1,0 +1,19 @@
+{
+  "voice_id": "Z7x6vTWwfdHCalSvpKNn",
+  "body": {
+    "text": "[furious] [shouting] 消えろ、残像！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "84IILJNIhGFTVNyUytCW",
+    "history-item-id": "2T3qZiQdEsOJTGwkBDJP",
+    "x-trace-id": "1849209ccf40c9443326a23bb9359941",
+    "character-cost": "14"
+  }
+}

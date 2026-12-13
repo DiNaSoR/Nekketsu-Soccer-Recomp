@@ -7,6 +7,7 @@
 
 No code and no data of the game."""
 import glob, hashlib, os, re, sys
+import release
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUNNER = os.path.join(ROOT, "third_party", "nesrecomp", "runner")
 ROM_SHA1 = "ed8a0b142b42bb7571d97ca934ab58e7c3295716"         # the game's 262,144 bytes without the iNES header (README.md)
@@ -33,6 +34,9 @@ def main(generated, out):
         h.update(open(f, "rb").read())
     os.makedirs(out, exist_ok=True)
     write(os.path.join(out, "facts.inc"), inc)
+    write(os.path.join(out, "nsr_version.h"),
+          f'#define NSR_VERSION "{release.LABEL}"\n#define NSR_NUMERIC_VERSION {release.VERSION.replace(".", ",")},0\n'
+          f'#define NSR_CAPTION "Nekketsu Soccer Recomp {release.LABEL}"\n')
     write(os.path.join(out, "build.h"), '#define NSR_BUILD "%s"\n#define NSR_ROM_SHA1 "%s"\n#define NSR_FLAGS "%s"\n' % (h.hexdigest()[:12], ROM_SHA1, FLAGS))
 
 

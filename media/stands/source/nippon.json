@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "Japanese football supporters’ chant in a stadium. A section of a hundred fans, women and men, all forcefully shouting in clear Japanese together “ニッポン！ ニッポン！ ニッポン！” (NIP-PON! NIP-PON! NIP-PON!), four rhythmic handclaps follow each call. Powerful enthusiastic chant, distinct near and distant voices. A real terrace recording with no announcer, music or whistle.",
+    "duration_seconds": 5.4,
+    "prompt_influence": 0.63,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "571f27e84448ffed0eef6941077c1d08"
+  }
+}

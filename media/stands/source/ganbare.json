@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "Realistic sound effect, recorded right next to a unified roaring Japanese soccer supporters section. Loud native Japanese mixed voices shouting the clear Japanese words “がんばれ！ がんばれ！ がんばれー！” (GAN-BA-RE! GAN-BA-RE! GAN-BA-REE!) with two sharp handclaps between calls. Short stadium echo, joyous, strong distinct syllables, nearby group. Only Japanese crowd voices and claps. No music or commentary.",
+    "duration_seconds": 4.8,
+    "prompt_influence": 0.64,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "866b2156f3747f7c6f9d445830186ace"
+  }
+}

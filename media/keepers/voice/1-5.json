@@ -1,0 +1,19 @@
+{
+  "voice_id": "4oeIbMTUt5QeJy4ZX1FC",
+  "body": {
+    "text": "[furious] [shouting] 風よ、轟けぇ！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "e1mJPWbFRoLH3ZUCZj8j",
+    "history-item-id": "KXrqw4zs77X4nst1p1rD",
+    "x-trace-id": "1cb8cc70642cf4f825c5d5d77582e90a",
+    "character-cost": "14"
+  }
+}

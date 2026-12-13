@@ -1,0 +1,13 @@
+{
+  "body": {
+    "text": "Close field microphone IN the Japanese football supporters section, last second GOAL! An INSTANT deafening group yell, dozens of ecstatic fans screaming together with all their lungs, sustained rising wild open-vowel shouts, big throaty low and high voices interlocking with hoarse joyous whoops, a breath and another surge of yelling, echoes in the stands. Voices only. No words, no announcer, no music, no whistle.",
+    "duration_seconds": 4.7,
+    "prompt_influence": 0.6,
+    "loop": false,
+    "model_id": "eleven_text_to_sound_v2"
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "211976bd30ac41af195c16d0538fe05b"
+  }
+}

@@ -5,15 +5,15 @@
       "width": 1920,
       "height": 1088,
       "alpha": false,
-      "bytes": 2321888,
-      "notes": "The supplied, revised title.jpg with the red-headband captain, ball and stadium. The full frame is scaled to 1920x1080 and edge-padded by four pixels above and below for the launcher canvas; lossless WebP."
+      "bytes": 634392,
+      "notes": "The Nekketsu captain in white with blue trim, kicking on a daytime pitch. Redrawn from the supplied title in the roster's brushwork and print colors."
     },
     "crt-room.webp": {
       "width": 1920,
       "height": 1088,
       "alpha": false,
-      "bytes": 380810,
-      "notes": "Club game room at sunset. The wall poster, pennant and two tabletop cartridge labels use crops of the revised title.jpg. The screen and inner safe area are measured in image pixels.",
+      "bytes": 474636,
+      "notes": "Club game room at sunset. The wall poster, pennant and two tabletop cartridge labels use the corrected cover art. The screen and inner safe area are measured in image pixels.",
       "screen": {
         "x": 929,
         "y": 291,
@@ -68,8 +68,8 @@
       "width": 800,
       "height": 900,
       "alpha": true,
-      "bytes": 81118,
-      "notes": "Cobalt and ivory cartridge with the red-headband captain kicking on its label, cropped from the revised title.jpg. Gold contacts sit at the bottom of the cutout.",
+      "bytes": 151448,
+      "notes": "Cobalt and ivory cartridge with Nekketsu in white and blue on its label. Gold contacts sit at the bottom of the cutout.",
       "transparentPct": 12.4
     },
     "console.webp": {
@@ -155,143 +155,143 @@
       "width": 700,
       "height": 900,
       "alpha": true,
-      "bytes": 100756,
-      "notes": "Gold soccer-ball cup with red and ivory streamers and a blank plaque, for the full-time banner.",
-      "transparentPct": 40.1
+      "bytes": 183934,
+      "notes": "Hand-inked gold ball trophy with red and ivory ribbons and an unlettered brass plaque.",
+      "transparentPct": 41.4
     },
     "captain-0.webp": {
       "width": 800,
       "height": 1100,
       "alpha": true,
-      "bytes": 130328,
-      "notes": "Nekketsu: supplied captain.png, with its own alpha. Red headband, swept brown hair and red-and-white kit; the waist is anchored to the bottom for the lobby and VS overlays.",
-      "transparentPct": 35.3
+      "bytes": 168872,
+      "notes": "Nekketsu in white with fine blue trim, a swept brown forelock and one raised fist.",
+      "transparentPct": 38.8
     },
     "captain-1.webp": {
       "width": 800,
       "height": 1100,
       "alpha": true,
-      "bytes": 146040,
-      "notes": "Shichifuku: smiling emerald-and-gold goalkeeper with raised mitts. A bottom-anchored, transparent print-style cutout.",
-      "transparentPct": 34.0
+      "bytes": 188154,
+      "notes": "Shichifuku with a shaved head, green outfield shirt and shorts, cheering with both fists raised.",
+      "transparentPct": 33.5
     },
     "captain-2.webp": {
       "width": 800,
       "height": 1100,
       "alpha": true,
-      "bytes": 151060,
-      "notes": "Shiguma: violet-striped rival pressing a taped fist into his palm. A bottom-anchored, transparent print-style cutout.",
-      "transparentPct": 46.6
+      "bytes": 186818,
+      "notes": "Shiguma with a slick black pompadour, violet and charcoal stripes, a high collar and taped fists.",
+      "transparentPct": 41.3
     },
     "captain-3.webp": {
       "width": 800,
       "height": 1100,
       "alpha": true,
-      "bytes": 150364,
-      "notes": "Ipponzuri: striped marine-school captain with a towel headband and a ball tucked under his arm. A bottom-anchored, transparent print-style cutout.",
-      "transparentPct": 37.9
+      "bytes": 186806,
+      "notes": "Ipponzuri in a red hooped jersey and red shorts, wearing a white towel headband and carrying a ball.",
+      "transparentPct": 38.5
     },
     "captain-4.webp": {
       "width": 800,
       "height": 1100,
       "alpha": true,
-      "bytes": 145570,
-      "notes": "Hattori: navy-clad captain with a crimson scarf and white forearm wraps. A bottom-anchored, transparent print-style cutout.",
-      "transparentPct": 36.6
+      "bytes": 209990,
+      "notes": "Hattori in a purple kit and mask with a crimson scarf, making a two-handed ninja sign.",
+      "transparentPct": 35.2
     },
     "crest-0.webp": {
       "width": 512,
       "height": 512,
       "alpha": true,
-      "bytes": 31678,
-      "notes": "Printed school shield: flame and the typeset kanji 熱.",
-      "transparentPct": 40.2
+      "bytes": 89708,
+      "notes": "Hand-inked Sun Dragon school shield with the kanji 熱.",
+      "transparentPct": 39.2
     },
     "crest-1.webp": {
       "width": 512,
       "height": 512,
       "alpha": true,
-      "bytes": 36930,
-      "notes": "Printed school shield: treasure ship and the typeset kanji 福.",
-      "transparentPct": 39.6
+      "bytes": 88726,
+      "notes": "Hand-inked Jade Lion school shield with the kanji 福.",
+      "transparentPct": 38
     },
     "crest-2.webp": {
       "width": 512,
       "height": 512,
       "alpha": true,
-      "bytes": 27460,
-      "notes": "Printed school shield: horned skull and the typeset kanji 魔.",
-      "transparentPct": 40.3
+      "bytes": 85892,
+      "notes": "Hand-inked Thunder Oni school shield with the kanji 魔.",
+      "transparentPct": 39.1
     },
     "crest-3.webp": {
       "width": 512,
       "height": 512,
       "alpha": true,
-      "bytes": 30926,
-      "notes": "Printed school shield: fish and hook and the typeset kanji 釣.",
-      "transparentPct": 41.3
+      "bytes": 87226,
+      "notes": "Hand-inked Tidal Shark school shield with the kanji 釣.",
+      "transparentPct": 39.9
     },
     "crest-4.webp": {
       "width": 512,
       "height": 512,
       "alpha": true,
-      "bytes": 26860,
-      "notes": "Printed school shield: star and crescent and the typeset kanji 忍.",
-      "transparentPct": 41.2
+      "bytes": 79744,
+      "notes": "Hand-inked Shadow Fox school shield with the kanji 忍.",
+      "transparentPct": 40
     },
     "pitch-0.webp": {
       "width": 768,
       "height": 512,
       "alpha": false,
-      "bytes": 13794,
-      "notes": "Grass (cursor order 0). Printed terrain with centre markings, quantized at 192x128 and scaled 4x nearest-neighbour; lossless.",
+      "bytes": 51622,
+      "notes": "Grass (cursor order 0). Match surface with a miniature centre circle. 192x128 scaled 4x nearest-neighbour, lossless.",
       "crisp": true,
-      "colors": 16
+      "colors": 4253
     },
     "pitch-1.webp": {
       "width": 768,
       "height": 512,
       "alpha": false,
-      "bytes": 16990,
-      "notes": "Dirt (cursor order 1). Printed terrain with centre markings, quantized at 192x128 and scaled 4x nearest-neighbour; lossless.",
+      "bytes": 49734,
+      "notes": "Dirt (cursor order 1). Match surface with a miniature centre circle. 192x128 scaled 4x nearest-neighbour, lossless.",
       "crisp": true,
-      "colors": 16
+      "colors": 3387
     },
     "pitch-2.webp": {
       "width": 768,
       "height": 512,
       "alpha": false,
-      "bytes": 14000,
-      "notes": "Sand (cursor order 2). Printed terrain with centre markings, quantized at 192x128 and scaled 4x nearest-neighbour; lossless.",
+      "bytes": 47356,
+      "notes": "Sand (cursor order 2). Match surface with a miniature centre circle. 192x128 scaled 4x nearest-neighbour, lossless.",
       "crisp": true,
-      "colors": 16
+      "colors": 5279
     },
     "pitch-3.webp": {
       "width": 768,
       "height": 512,
       "alpha": false,
-      "bytes": 12272,
-      "notes": "Rocky (cursor order 3). Printed terrain with centre markings, quantized at 192x128 and scaled 4x nearest-neighbour; lossless.",
+      "bytes": 52916,
+      "notes": "Rocky (cursor order 3). Match surface with a miniature centre circle. 192x128 scaled 4x nearest-neighbour, lossless.",
       "crisp": true,
-      "colors": 16
+      "colors": 4733
     },
     "pitch-4.webp": {
       "width": 768,
       "height": 512,
       "alpha": false,
-      "bytes": 17414,
-      "notes": "Concrete (cursor order 4). Printed terrain with centre markings, quantized at 192x128 and scaled 4x nearest-neighbour; lossless.",
+      "bytes": 46680,
+      "notes": "Concrete (cursor order 4). Match surface with a miniature centre circle. 192x128 scaled 4x nearest-neighbour, lossless.",
       "crisp": true,
-      "colors": 16
+      "colors": 2131
     },
     "pitch-5.webp": {
       "width": 768,
       "height": 512,
       "alpha": false,
-      "bytes": 12826,
-      "notes": "Ice (cursor order 5). Printed terrain with centre markings, quantized at 192x128 and scaled 4x nearest-neighbour; lossless.",
+      "bytes": 50472,
+      "notes": "Ice (cursor order 5). Match surface with a miniature centre circle. 192x128 scaled 4x nearest-neighbour, lossless.",
       "crisp": true,
-      "colors": 16
+      "colors": 6949
     },
     "ters-logo.webp": {
       "width": 1200,
@@ -302,5 +302,5 @@
       "transparentPct": 58.5
     }
   },
-  "totalBytes": 5759222
+  "totalBytes": 4721532
 }

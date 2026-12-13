@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "music_v2_5",
+    "prompt": "High energy stadium pep band dance instrumental in E flat major. Fast memorable horns playing a syncopated moving melody in short call and response phrases over walking slap bass and rapid snare rolls with a powerful steady four on the floor kick at 168 bpm. Begin immediately on the hook, no intro, lots of notes, keep the groove moving. Sharp, clean and uplifting.",
+    "force_instrumental": true,
+    "music_length_ms": 6500
+  },
+  "format": "auto",
+  "ids": {
+    "song-id": "64tPvmzHMJySZeAAZtIS",
+    "x-trace-id": "8b19b3305b40332d6cce338d1b02f099"
+  }
+}

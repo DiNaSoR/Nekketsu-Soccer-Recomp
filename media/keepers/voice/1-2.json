@@ -1,0 +1,19 @@
+{
+  "voice_id": "4oeIbMTUt5QeJy4ZX1FC",
+  "body": {
+    "text": "[angry] [shouts] 唸れ、獅子の牙！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "oVjGNHIgf1Xy2TMUGPnX",
+    "history-item-id": "sVhTotZGkjgeH4xTSvKT",
+    "x-trace-id": "554a062da89f90c60c476b534085558c",
+    "character-cost": "12"
+  }
+}

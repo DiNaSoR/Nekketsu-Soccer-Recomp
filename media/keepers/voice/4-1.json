@@ -1,0 +1,19 @@
+{
+  "voice_id": "Z7x6vTWwfdHCalSvpKNn",
+  "body": {
+    "text": "[excited] [shouting] くれないのつきよ！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "ndteoJxD9pyXSAS1IMKT",
+    "history-item-id": "nRASliLAc2vAAjEaHX6k",
+    "x-trace-id": "7a1c3f601791d7ff11cabeb0afa1f036",
+    "character-cost": "15"
+  }
+}

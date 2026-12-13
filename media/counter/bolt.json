@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "eleven_text_to_sound_v2",
+    "text": "Crack of a thunderbolt with a fast electric zap ripping past the camera like a supersonic falcon dive, high energy fizzing sparkling electricity tail, clean Japanese arcade game special move, no music or voices.",
+    "duration_seconds": 1.2,
+    "prompt_influence": 0.45,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "2543acc3a4015b0a30ab91c54f06cfaf"
+  }
+}

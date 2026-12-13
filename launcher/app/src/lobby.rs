@@ -32,6 +32,7 @@ struct MatchEvent {
     phase: &'static str,
     slot: Option<u8>,
     reason: Option<String>,
+    score: Option<[u8; 2]>,
 }
 
 #[derive(Default)]
@@ -501,7 +502,7 @@ fn match_over(shared: &Shared, generation: u64, outcome: &str) {
 fn online_match(app: &AppHandle, shared: &Arc<Shared>, generation: u64, plan: LaunchPlan) {
     let _running = Running(&shared.lobby.matches);
     let slot = Some(plan.slot);
-    let _ = app.emit("match", MatchEvent { phase: "starting", slot, reason: None });
+    let _ = app.emit("match", MatchEvent { phase: "starting", slot, reason: None, score: None });
     let engine = shared.engine();
     let started = if engine.kind == Kind::Missing {
         Err(NO_ENGINE.to_string())
@@ -532,18 +533,20 @@ fn online_match(app: &AppHandle, shared: &Arc<Shared>, generation: u64, plan: La
     match started {
         Err(why) => {
             match_over(shared, generation, "could not start the game");
-            let _ = app.emit("match", MatchEvent { phase: "ended", slot, reason: Some(why) });
+            let _ = app.emit("match", MatchEvent { phase: "ended", slot, reason: Some(why), score: None });
             let _ = app.emit("engine-exited", Exited { code: 1, back: true, online: true });
         }
         Ok((mut child, log, running)) => {
             let hidden = Hidden::new(app);
-            let _ = app.emit("match", MatchEvent { phase: "playing", slot, reason: None });
+            let _ = app.emit("match", MatchEvent { phase: "playing", slot, reason: None, score: None });
             let code = child.wait().ok().and_then(|s| s.code()).unwrap_or(1);
             drop(running);
-            let outcome = engine::outcome(code, &log_tail(&log));
+            let tail = log_tail(&log);
+            let outcome = engine::outcome(code, &tail);
+            let score = engine::final_score(code, &tail);
             match_over(shared, generation, &outcome);
             drop(hidden);
-            let _ = app.emit("match", MatchEvent { phase: "ended", slot, reason: Some(outcome) });
+            let _ = app.emit("match", MatchEvent { phase: "ended", slot, reason: Some(outcome), score });
             let _ = app.emit("engine-exited", Exited { code, back: true, online: true });
         }
     }

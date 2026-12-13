@@ -1,0 +1,13 @@
+{
+  "body": {
+    "text": "At the final goal in a Japanese soccer derby, a whole packed stadium instantly detonates into a gigantic full-throated collective shouting roar. Deep chesty thunder of fifty thousand wildly ecstatic voices, a wave of high screams sweeps closer and louder, cheers and applause tumbling around the stadium. Long rolling echoes. Continuous, intense, euphoric sports crowd only, no speech, no music, no commentary, no horns.",
+    "duration_seconds": 5.6,
+    "prompt_influence": 0.6,
+    "loop": false,
+    "model_id": "eleven_text_to_sound_v2"
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "f65d54fb7f1d40e7ff260a062e0da6eb"
+  }
+}

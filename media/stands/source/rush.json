@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "A huge soccer supporters stand, lively, extremely rhythmic double handclaps by hundreds of fans in unison. Urgent fast clap-clap/clap-clap pulses, gaining momentum, building into feverish mass applause. A crisp, close stadium recording with natural open air echo. Hands only, no music, voices, drums or whistle.",
+    "duration_seconds": 5.3,
+    "prompt_influence": 0.54,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "e3248ea70c24d40b432506bba0b78691"
+  }
+}

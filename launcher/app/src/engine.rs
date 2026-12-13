@@ -122,6 +122,17 @@ pub fn start(exe: &Path, args: &[String], cwd: &Path, env: &[(String, String)], 
     Ok(child)
 }
 
+/// Only accept a score from our own successfully completed engine, never from room chat.
+pub fn final_score(code: i32, log: &str) -> Option<[u8; 2]> {
+    if code != 0 || !log.contains("nsr: full time;") {
+        return None;
+    }
+    let line = log.lines().rev().find_map(|s| s.strip_prefix("nsr: final score "))?;
+    let (home, away) = line.split_once('-')?;
+    let score = [home.parse().ok()?, away.parse().ok()?];
+    score.iter().all(|&n| n <= 99).then_some(score)
+}
+
 /// A short word for the room on how a match ended, from the engine's exit code and log (src/online.c). At full time
 /// both peers log "nsr: full time" and say the same, so the room shows it once; when a player leaves (Escape or the
 /// window closed) both drain and exit 0, and only the leaver's log says "nsr: leaving the match".
@@ -194,6 +205,12 @@ mod tests {
 
     #[test]
     fn outcomes_and_digests() {
+        let scored = "nsr: final score 12-3\r\nnsr: full time; the match ends for both players\n";
+        assert_eq!(final_score(0, scored), Some([12, 3]));
+        assert_eq!(final_score(0, &scored.replace("12-3", "0-0")), Some([0, 0]));
+        assert_eq!(final_score(0, &scored.replace("12-3", "100-1")), None);
+        assert_eq!(final_score(0, "nsr: final score 2-1"), None);
+        assert_eq!(final_score(1, scored), None);
         let drained = "nes_netplay: RB quiesced at sim=4000 after 16 ms (requested at sim=3990: peer request)";
         assert_eq!(outcome(0, &format!("nsr: full time; the match ends for both players\n{drained}")), "full time");
         assert_eq!(outcome(0, &format!("nsr: leaving the match (Escape); it ends for the other player too\n{drained}")), "you left the match");

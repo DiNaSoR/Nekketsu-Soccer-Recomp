@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "music_v2_5",
+    "prompt": "Three second hyper-energetic Japanese arcade game goal jingle. Bold octave leap into a soaring, fast ascending triangle and square wave lead over sparkling arpeggios and chunky synth bass, fast drum fill, victorious resolving high major chord on beat seven, crisp decay. 180 bpm. Catchy and playful, polished pop production. Instrumental, no vocals or crowd.",
+    "force_instrumental": true,
+    "music_length_ms": 3000
+  },
+  "format": "auto",
+  "ids": {
+    "song-id": "k3QOaOeb1m7pgQvlra0V",
+    "x-trace-id": "f4ef03d9ce67e2ce20bca8da619fd5fd"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "body": {
+    "model_id": "music_v2_5",
+    "prompt": "Original instrumental arcade soccer special move stinger. 1990s Japanese sports anime, punchy, melodic, dramatic, ultra-tight band. SUPER SAVE. An immediate brilliant, confident three note harmonized victory chord on bright brass and electric bass with an orchestral crash and chimes ringing out. No intro, full impact on the first beat, resolve within one second followed by the sparkling chord decay. No voice, no audience, no sound effects, no countdown or silence. Crisp game-ready mix.",
+    "music_length_ms": 3000,
+    "force_instrumental": true
+  },
+  "output_format": "auto",
+  "format": "audio/mpeg",
+  "sha256": "b0b2c207ab49d428a15bb23792ea22fc3a5c077fc34091b7029a078bf38481cf",
+  "ids": {
+    "x-trace-id": "17ccfa50fe044b76a7378ca0d4596963",
+    "song-id": "9OYVheNgbKoFL7BiFTnT"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "voice_id": "eRD4wLHoHH7P30TZIexm",
+  "body": {
+    "text": "[furious] [shouting] いけぇ、海の王！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "TVJ8JoS71hbVFHgfnVEU",
+    "history-item-id": "MOynqY1C98ZUNBcMgbh5",
+    "x-trace-id": "4ad4a3f829293a8ae444222b75dc58d8",
+    "character-cost": "14"
+  }
+}

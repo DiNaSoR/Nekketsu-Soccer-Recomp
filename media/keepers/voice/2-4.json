@@ -1,0 +1,19 @@
+{
+  "voice_id": "D3L9PtKnIVJXdgK444Ey",
+  "body": {
+    "text": "[determined] [shouting] 落ちろ、稲妻！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "pCguDTp47VOtJGGGunPk",
+    "history-item-id": "KxIYM3Sa50hSxL2FA29G",
+    "x-trace-id": "04120f56d329d7cc06c5c23feaa4f674",
+    "character-cost": "15"
+  }
+}

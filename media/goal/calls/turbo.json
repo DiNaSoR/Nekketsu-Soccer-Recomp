@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "music_v2_5",
+    "prompt": "Japanese 16-bit arcade soccer game instrumental in C major, 190 BPM. Fast playful ascending square-wave lead playing a constantly changing stream of sixteenth notes with a tight bouncing synth bass and bright punchy driving dance drums. Start mid-hook on full power, extremely fast happy melody that keeps going in looping runs, no intro, no fade.",
+    "force_instrumental": true,
+    "music_length_ms": 6500
+  },
+  "format": "auto",
+  "ids": {
+    "song-id": "1gfEIVEfoWAV33fhkbnn",
+    "x-trace-id": "a350278e621b796f4ae81f2d464c84c3"
+  }
+}

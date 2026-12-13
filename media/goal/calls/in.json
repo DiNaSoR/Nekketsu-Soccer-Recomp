@@ -1,0 +1,18 @@
+{
+  "body": {
+    "text": "[excited] [shouts] 入ったぁ！ ゴオオオオーーーーール！！！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.31,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "hELK1ObF85HUG6Lah2V8",
+    "history-item-id": "S4O1uVUGPxoFgRIPq4Q4",
+    "x-trace-id": "5961d6765cb5b32a662e27ceff770830"
+  },
+  "voice_id": "4oeIbMTUt5QeJy4ZX1FC"
+}

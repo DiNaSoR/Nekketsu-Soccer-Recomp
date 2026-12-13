@@ -7,7 +7,7 @@
     compiler/     NESRecomp and clang, with one header that holds all the compiled code needs
     licenses/     the terms of everything inside
 
-The folder is made in package/out/Nekketsu-Soccer-Recomp, the zip in package/Nekketsu-Soccer-Recomp-1.0.zip. Then the folder is
+The folder is made in package/out/Nekketsu-Soccer-Recomp and the versioned zip in package/. Then the folder is
 searched: no 16 bytes in a row of the cartridge in any file, no drawing of it in any picture, and nothing that tells who built it.
 The cartridge is only read for that search. Needs Python 3.11+ with numpy and Pillow, and the build of tools/build.ps1.
 
@@ -21,7 +21,7 @@ NAME = "Nekketsu-Soccer-Recomp"
 NES = os.path.join(ROOT, "third_party", "nesrecomp")
 RUN = 16
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import facts, intro  # noqa: E402
+import facts, intro, release  # noqa: E402
 
 
 def copy(out, source, *to):
@@ -50,7 +50,9 @@ def assemble(build, out, llvm):
             open(os.path.join(stubs, h), "w").write("#pragma once\n#include <stddef.h>\n" + text)
         subprocess.run([os.path.join(llvm, "bin", "clang.exe")] + facts.FLAGS.split() + ["-I" + stubs] + ["-I" + d for d in (os.path.join(runner, "cyc"), os.path.join(runner, "include"), os.path.join(NES, "common"))]
                        + ["-E", "-P", "-dD", os.path.join(runner, "cyc", "cyc_recomp.h"), "-o", os.path.join(out, "compiler", "cyc_recomp.h")], check=True)
-    copy(out, os.path.join(ROOT, "package", "README.txt"), "README.txt")
+    with open(os.path.join(ROOT, "package", "README.txt"), encoding="utf-8") as src:
+        with open(os.path.join(out, "README.txt"), "w", encoding="utf-8") as dest:
+            dest.write(src.read().replace("@VERSION@", release.LABEL))
     copy(out, os.path.join(ROOT, "licenses", "README.txt"), "licenses", "README.txt")
     if llvm: copy(out, os.path.join(ROOT, "licenses", "winpthreads.txt"), "licenses", "winpthreads.txt")
     cores = os.path.join(NES, "external", "shared-cores")
@@ -194,7 +196,7 @@ def main():
     print("\n".join(bad) or "%d files searched: nothing of the game, nothing of the builder" % count)
     if bad: sys.exit(1)
     if not a.no_zip:
-        zip_name = NAME + ("-Portable.zip" if a.no_compiler else "-1.0.zip")
+        zip_name = f"{NAME}-{release.LABEL}" + ("-Portable.zip" if a.no_compiler else ".zip")
         zip_path = os.path.join(ROOT, "package", zip_name)
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
             for f in sorted(glob.glob(out + "/**/*", recursive=True)):

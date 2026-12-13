@@ -1,0 +1,19 @@
+{
+  "voice_id": "eRD4wLHoHH7P30TZIexm",
+  "body": {
+    "text": "[excited] [shouting] 荒れ狂え、海よ！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "CYD2xCHQptMvVyLoZ6kN",
+    "history-item-id": "arQxNazxKaJWMBHbC2EW",
+    "x-trace-id": "79633abcfb572749d39819253c51319e",
+    "character-cost": "14"
+  }
+}

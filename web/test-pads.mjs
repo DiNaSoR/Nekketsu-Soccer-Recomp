@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {isSony,normalize,stick,readControls,edges} from './pads.mjs';
+globalThis.window={};
+await import('../launcher/app/ui/keys.js');
+const K=window.NSR_KEYS;
+const makePad=(id,mapping='standard')=>({id,mapping,connected:true,buttons:Array.from({length:18},()=>({value:0,pressed:false})),axes:[0,0,0,0]});
+const ps=makePad('Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)');
+assert(isSony(ps));
+assert(isSony(makePad('054c-0df2-Wireless Controller')));
+assert(!isSony(makePad('Xbox Wireless Controller')));
+const controls={source:'1',keyboard:{up:'Up'},gamepad:{up:'dpup',down:'dpdown',left:'dpleft',right:'dpright',a:'a',b:'x',start:'start',select:'back'}};
+const sample=(pad,keys=[])=>readControls(controls,new Set(keys),K.padHeld(pad),stick(pad));
+for (const [x,y,dir] of [[0.18,.19,0],[.45,0,1],[.6,.65,5],[0,.8,4],[-.8,.8,6],[-1,0,2],[-.7,-.7,10],[0,-.4,8],[.55,-.55,9]]) {
+  ps.axes=[x,y,0,0];
+  assert.equal(sample(ps),dir);
+}
+ps.axes=[.3,0,0,0];
+assert.equal(stick(ps),0);
+assert.equal(stick(ps,true),1);
+ps.axes=[0,1,0,0];
+assert.equal(sample(ps,['Up']),8);
+const press={value:1,pressed:true};
+ps.buttons[14]=press;
+assert.equal(sample(ps),2);
+ps.buttons[0]=ps.buttons[2]=ps.buttons[8]=ps.buttons[9]=press;
+assert.equal(sample(ps),242);
+assert.deepEqual(edges([],['start']),['start']);
+assert.deepEqual(edges(['start'],['start']),[]);
+const raw=makePad('DualSense Wireless Controller','');
+raw.axes=[0,0,.1,-1,.95,-.8,0,0,0,-1];
+raw.buttons[1]=raw.buttons[9]=press;
+const mapped=normalize(raw);
+assert.equal(sample(mapped),152);
+assert(K.padHeld(mapped).includes('righttrigger+'));
+assert(K.padHeld(mapped).includes('righty-'));
+controls.gamepad.a='righttrigger+';
+assert.equal(sample(mapped),152);
+console.log('DualSense standard/raw, all eight directions, drift, D-pad, face buttons, triggers, keyboard and held Options passed.');

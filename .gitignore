@@ -6,4 +6,7 @@ __pycache__/
 rom/
 /launcher/*/target/
 /launcher/app/gen/
+/launcher/app/ui/world/
 media_tools.md
+.wrangler/
+.playwright-cli/

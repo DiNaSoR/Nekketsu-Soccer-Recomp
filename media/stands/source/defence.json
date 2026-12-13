@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "Field recording of a group of energetic Japanese sports fans. A chorus of men and women chanting clearly in unison, in Japanese “守れ！ 守れ！ 守れ！” pronounced “MA-MO-RE! MA-MO-RE! MA-MO-RE!” with short loud synchronized handclaps between chants. Strong open air stadium reverb. Crowd only, no music, whistle, commentary or instruments.",
+    "duration_seconds": 5.7,
+    "prompt_influence": 0.65,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "23c231a28c56fbe2e73e2ee64a7c80dc"
+  }
+}

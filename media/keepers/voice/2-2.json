@@ -1,0 +1,19 @@
+{
+  "voice_id": "D3L9PtKnIVJXdgK444Ey",
+  "body": {
+    "text": "[angry] [shouts] 鬼の一撃だ！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "4YNDQVaWFENuhBoWcN66",
+    "history-item-id": "h8YEOj9UztKsWWPIZobu",
+    "x-trace-id": "8a6837c3e8d595c557004161f4606a2f",
+    "character-cost": "11"
+  }
+}

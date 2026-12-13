@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "music_v2_5",
+    "prompt": "Three second joyful soccer goal stinger, classic Japanese 1990s sports arcade funk. A syncopated bright horn fanfare over snappy slap bass and tight drums, quick upward jazz brass riff, emphatic ensemble stop and sparkling electric piano sixth chord ending at two seconds, short natural decay. Upbeat major key, 162 bpm. Crisp, clean studio mix, starts immediately. No vocals.",
+    "force_instrumental": true,
+    "music_length_ms": 3000
+  },
+  "format": "auto",
+  "ids": {
+    "song-id": "SeT58AmhkdT4BhJ07THY",
+    "x-trace-id": "ad913ddd17699e0e6519d8a8100fbdb5"
+  }
+}

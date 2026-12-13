@@ -1,0 +1,15 @@
+{
+  "body": {
+    "model_id": "music_v2_5",
+    "prompt": "Original instrumental arcade soccer special move stinger. 1990s Japanese sports anime, punchy, melodic, dramatic, ultra-tight band. Shadow fox. Agile high flute trills answered by a leaping koto and a swift minor-key ninja synth run over hand drums. Launch immediately into the hook over driving drums. Rise through the first 1.8 seconds then accelerate into one powerful final hit at 3.0 seconds. End cleanly.  No voice, no audience, no sound effects, no countdown or silence. Crisp game-ready mix.",
+    "music_length_ms": 3600,
+    "force_instrumental": true
+  },
+  "output_format": "auto",
+  "format": "audio/mpeg",
+  "sha256": "e419b7024c9385a44289112b4bc81b275bcd65bf24896071420d12113ba35364",
+  "ids": {
+    "x-trace-id": "dcb2c2814315343d84626cc9ee8a9326",
+    "song-id": "Wb5dusNXw1lVxISw5zXx"
+  }
+}

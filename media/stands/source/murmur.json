@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "Continuous Japanese soccer stadium match ambience from the field. Thousands of spectators, a low lively wash of distant human chatter, scattered little hand claps and cheers rolling across the stadium, no individual intelligible words. Open air, constant level, real distant crowd. No whistles, loud peaks, music, PA or commentary. Seamless steady background.",
+    "duration_seconds": 12,
+    "prompt_influence": 0.42,
+    "loop": true
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "ce403b60eded3bd93b31e005dc174546"
+  }
+}

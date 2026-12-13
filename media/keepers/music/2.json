@@ -1,0 +1,15 @@
+{
+  "body": {
+    "model_id": "music_v2_5",
+    "prompt": "Original instrumental arcade soccer special move stinger. 1990s Japanese sports anime, punchy, melodic, dramatic, ultra-tight band. Thunder ogre. Fierce minor key distorted guitar riff in tight harmony with baritone sax, lightning-fast synthesizer notes and big rock toms. Launch immediately into the hook over driving drums. Rise through the first 1.8 seconds then accelerate into one powerful final hit at 3.0 seconds. End cleanly.  No voice, no audience, no sound effects, no countdown or silence. Crisp game-ready mix.",
+    "music_length_ms": 3600,
+    "force_instrumental": true
+  },
+  "output_format": "auto",
+  "format": "audio/mpeg",
+  "sha256": "a806ebe944d7bbfafa61908cf57255133c2d3ea14be3b20d27d5a80443602bab",
+  "ids": {
+    "x-trace-id": "4ca9b12148e537e88786296ceb2862ea",
+    "song-id": "FATwW7dFR4CFk1RwcNUZ"
+  }
+}

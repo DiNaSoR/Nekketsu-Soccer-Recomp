@@ -1,0 +1,15 @@
+{
+  "voice_id": null,
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "Ultimate goalie barrier locks into place: sharp crystal shield clang with an enormous ball hitting it, shower of glassy shimmer, bass drop and padded glove catch, a clear decisive stop. Punchy polished anime arcade game special effect, no speech, no music.",
+    "duration_seconds": 1.24,
+    "prompt_influence": 0.49,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "aa947fbbde5cdeb3df23f2bb3fbd2ab4",
+    "character-cost": "15"
+  }
+}

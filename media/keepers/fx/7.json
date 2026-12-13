@@ -1,0 +1,15 @@
+{
+  "voice_id": null,
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "An earth-shaking underground rumble traveling fast under a soccer pitch, clods of turf ripping upwards, rapid subterranean whoosh swelling to a ground-breaking impact. Punchy polished anime arcade game special effect, no speech, no music.",
+    "duration_seconds": 1.1,
+    "prompt_influence": 0.49,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "9af7fe3e007ce396e2001fa77c6ec1dd",
+    "character-cost": "13"
+  }
+}

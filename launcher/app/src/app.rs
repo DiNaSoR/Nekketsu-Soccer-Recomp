@@ -302,6 +302,14 @@ async fn status(shared: Shd<'_>) -> Result<Status, String> {
 }
 
 #[tauri::command]
+async fn league_cartridge(shared: Shd<'_>) -> Result<Vec<u8>, String> {
+    let bytes = std::fs::read(shared.root.join(rom::CARTRIDGE)).map_err(|e| e.to_string())?;
+    rom::game_data(&bytes, crate::NSR_ROM_SHA1)
+        .map(|data| data.to_vec())
+        .ok_or_else(|| rom::NOT_THE_GAME.to_string())
+}
+
+#[tauri::command]
 async fn choose_rom(app: AppHandle, shared: Shd<'_>) -> Result<RomResult, String> {
     let owner = main_window(&app).and_then(|w| w.hwnd().ok()).map_or(0, |h| h.0 as isize);
     let chosen = blocking(move || Ok(win::choose_file(owner as _, "Choose your own copy of the original game"))).await?;
@@ -357,6 +365,13 @@ async fn play(app: AppHandle, shared: Shd<'_>, resume: bool) -> Result<(), Strin
 async fn open_folder(shared: Shd<'_>, what: String) -> Result<(), String> {
     let path = match what.as_str() {
         "root" => shared.root.clone(),
+        "licenses" => {
+            let packaged = shared.root.join("licenses");
+            let development = shared.root.join("../licenses");
+            if packaged.is_dir() { packaged }
+            else if development.is_dir() { development }
+            else { return Err("The licenses folder is missing.".into()); }
+        }
         "diagnostics" => {
             let path = shared.root.join("diagnostics");
             std::fs::create_dir_all(&path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -491,6 +506,7 @@ pub fn run(root: PathBuf, file: Option<OsString>) -> i32 {
         .manage(shared.clone())
         .invoke_handler(tauri::generate_handler![
             status,
+            league_cartridge,
             choose_rom,
             import_rom,
             get_settings,

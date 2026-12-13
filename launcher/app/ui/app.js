@@ -59,6 +59,7 @@
     ctrlPlayer: 0, capture: null, swallowKeyUp: null, match: null, matchTimer: 0, endedAt: -1e9, refreshQueued: false, refreshedAt: -1e9,
     mySeat: undefined, enteredByMe: false, teamChangeAt: -1e9, result: null, awaitResult: false, awaitUntil: 0, kickAtMs: -1, playMarkAt: -1, matchReason: null,
     running: false, busy: new Set(), roomNameTouched: false, whistleAt: -1e9, padHeldKey: '',
+    lineup: null, final: null,
     attract: false, idleAt: 0, inserting: false, vs: null, kbHeld: new Set(), padHeld: new Set(), liveKey: '',
   };
 
@@ -281,6 +282,7 @@
   function go(name, opts) {
     const o = opts || {};
     if (S.screen === name && !o.force) return;
+    closeCredits();
     const from = S.screen;
     if (from && screenEl(from)) {
       const a = document.activeElement;
@@ -367,6 +369,7 @@
         if (!r.disabled) return r;
         const k = $('#kickoff-btn');
         if (!k.hidden && !k.disabled) return k;
+        if (window.NSR_WEB && S.room?.phase !== 'lobby') return S.room?.ai ? $('#leave-btn') : $('#room-code');
         return $('.seat .btn:not(:disabled)') || $('#chat-input');
       }
       default: return scr.querySelector('[data-default]') || focusables(scr)[0] || null;
@@ -419,8 +422,37 @@
 
   function renderFooter() {
     const st = S.status;
-    $('#ver').textContent = st ? 'Version ' + st.version + (st.build ? ' · build ' + st.build : '') : '';
-    $('#ver').title = st && st.root ? 'Program folder: ' + st.root : '';
+    if (!st) return;
+    // Both hosts report the launcher package version. The engine hash is for room compatibility.
+    const [major, minor, patch] = st.version.split('.');
+    const label = 'v' + major + '.' + minor.padStart(2, '0') + (patch && patch !== '0' ? '.' + patch : '');
+    $('#ver').textContent = label;
+    $('#ver').title = [st.build && 'Engine ' + st.build, st.root].filter(Boolean).join(' · ');
+    $('#credits-version').textContent = label;
+  }
+
+  function closeCredits() {
+    const notices = $('#license-dialog');
+    if (notices && !notices.hidden) closeLicenses();
+    const credits = $('#credits-dialog');
+    if (!credits.hidden) closeOverlay(credits);
+  }
+
+  function closeLicenses() {
+    $('#credits-dialog').inert = false;
+    closeOverlay($('#license-dialog'));
+    $('#credits-licenses').focus();
+  }
+
+  function showLicenses() {
+    const notices = $('#license-dialog');
+    if (!notices) {
+      quietly(call('open_folder', { what: 'licenses' }));
+      return;
+    }
+    $('#credits-dialog').inert = true;
+    openOverlay(notices, { cancel: closeLicenses });
+    window.NSR_WEB.loadLicenses();
   }
 
   function renderHome() {
@@ -632,9 +664,10 @@
     });
   }
   async function chooseRom() {
+    // Browser pickers report selections via rom-result and may close silently.
     const btn = $('#choose-rom');
     if (btn.classList.contains('busy')) return;
-    btn.classList.add('busy');
+    if (!window.NSR_WEB) btn.classList.add('busy');
     try {
       onRomResult(await call('choose_rom'));
     } catch (_) {
@@ -815,11 +848,19 @@
     }
   }
 
+  function speedControl(id, change) {
+    return h('div', { id, class: 'seg seg--small speeds', role: 'radiogroup', 'aria-label': 'Match speed' },
+      window.NSR_WEB.matchSpeeds.map(speed => h('button', {
+        type: 'button', role: 'radio', 'data-speed': speed, onclick: () => change(speed)
+      }, speed + '%')));
+  }
+
   function renderSettings() {
     const st = S.settings;
     if (!st) return;
     for (const b of $$('.shape')) b.setAttribute('aria-checked', String(b.dataset.value === st.screen));
     for (const b of $$('#seg-full button')) b.setAttribute('aria-checked', String((b.dataset.full === '1') === !!st.fullscreen));
+    for (const b of $$('#match-speed button')) b.setAttribute('aria-checked', String(+b.dataset.speed === st.speed));
     $('#sw-smooth').setAttribute('aria-checked', String(!!st.smoothMotion));
     $('#sw-slowdown').setAttribute('aria-checked', String(!!st.removeSlowdown));
     $('#sw-flicker').setAttribute('aria-checked', String(!!st.removeFlicker));
@@ -966,6 +1007,11 @@
   function defaultHint() {
     const el = $('#capture-hint');
     el.dataset.kind = '';
+    if (window.NSR_WEB) {
+      el.textContent = window.NSR_WEB.psNames ? 'Left stick or D-pad to move · Options to pause · L3 to zoom · R3 for camera. Select a binding to change it.' :
+        'Left stick or D-pad to move. Start pauses a match. Select a binding to change it.';
+      return;
+    }
     el.textContent = 'Choose a button to change it. Esc, Tab, F3, F7, F8, F11 and F12 stay the game\'s own keys.';
   }
 
@@ -1054,7 +1100,8 @@
       hint('That key has no name the game knows. Choose another one, or Esc to cancel.', 'warn');
       return;
     }
-    const why = K.reservedFor(name);
+    const why = window.NSR_WEB && name === 'F4' ? 'the camera' :
+      window.NSR_WEB && (name === 'Return' || name === 'Keypad Enter') && c.action !== 'start' ? 'pause' : K.reservedFor(name);
     if (why) {
       hint(K.keyTitle(name) + ' is the game\'s own key for ' + why + '. Choose another one.', 'warn');
       return;
@@ -1113,7 +1160,14 @@
         add('text', { class: 'lbl' + (face ? '' : ' lbl--light'), x: cx, y: cy + 1 }).textContent = label;
       }
     }
-    $('#pad-art').append(svg);
+    if (window.NSR_WEB?.psMarks) {
+      for (const el of svg.querySelectorAll('text')) {
+        const part = el.previousElementSibling.dataset.part;
+        const mark = window.NSR_WEB.psMarks[part.replace(/trigger$/, 'trigger+')];
+        if (mark) el.textContent = mark;
+      }
+    }
+    $('#pad-art').replaceChildren(svg);
   }
 
   function partOf(v) {
@@ -1158,6 +1212,10 @@
     const held = new Set();
     for (const p of pads) for (const n of K.padHeld(p)) held.add(partOf(n));
     S.padHeld = new Set(pads.flatMap((p) => K.padHeld(p)).map(bindKey));
+    if (window.NSR_WEB) {
+      const mask = window.NSR_WEB.stick(pads[S.ctrlPlayer]);
+      for (const [i,dir] of ['right','left','down','up'].entries()) if (mask & (1 << i)) S.padHeld.add('dp' + dir);
+    }
     liveActions();
     const key = Array.from(held).sort().join() + '|' + pads.map((p) => p.id).join();
     if (key === S.padHeldKey) return;
@@ -1224,7 +1282,8 @@
     if (document.activeElement !== input) input.value = st.netplay.name;
     $('#name-count').textContent = input.value.length + '/16';
     const room = $('#room-name');
-    if (!S.roomNameTouched && document.activeElement !== room) room.value = defaultRoomName(st.netplay.name);
+    if (window.NSR_WEB) room.placeholder = defaultRoomName(st.netplay.name);
+    else if (!S.roomNameTouched && document.activeElement !== room) room.value = defaultRoomName(st.netplay.name);
     const fav = favouriteTeam(), t = teamInfo(fav);
     for (const b of $$('.fav-team')) b.setAttribute('aria-checked', String(Number(b.dataset.team) === fav));
     $('#fav-name').replaceChildren(h('b', { lang: 'ja', text: t.jp }), h('span', { text: t.name }));
@@ -1233,7 +1292,7 @@
   /* The favourite school: the team this player brings to Home or Away when taking a seat. */
   function buildFavourites() {
     $('#fav-teams').replaceChildren(...MATCH.TEAMS.map((t, i) => h('button', {
-      class: 'fav-team', type: 'button', role: 'radio', 'aria-checked': 'false', 'data-team': String(i), title: t.name + ' · ' + t.jp,
+      class: 'fav-team', type: 'button', role: 'radio', 'aria-checked': 'false', 'data-team': String(i), title: t.name + ' · ' + t.jp + ' · ' + t.guardian,
       'aria-label': t.name + ', ' + t.jp, onclick: () => save((st) => { st.netplay.team = i; }, 'team'),
     }, crestArt(i, 'fav-crest'))));
   }
@@ -1264,28 +1323,49 @@
   const PHASE_RANK = { lobby: 0, countdown: 1, playing: 2 };
   const roomKey = (r) => r.address || r.roomCode || r.roomName;
 
-  function signal(ageMs) {
-    const a = Number(ageMs) || 0;
-    return a <= 1500 ? 4 : a <= 3000 ? 3 : a <= 5000 ? 2 : 1;
-  }
-
   function roomParts(r) {
+    if (r.listed) {
+      const team=teamInfo(r.team);
+      return [
+        h('span',{class:'rival-portrait'},A?.make('captain-'+r.team) || crestArt(r.team)),
+        h('span',{class:'rr-main'},
+          h('span',{class:'rr-name',dir:'auto',text:r.hostName}),
+          h('span',{class:'rr-sub',dir:'auto',text:r.roomName}),
+          h('span',{class:'host-team',text:team.name+' · '+r.speed+'%'})),
+        h('span',{class:'room-link'},
+          h('span',{class:'open-seat'},h('i'),'1/2'),
+          pingEl(r.pingMs)),
+        h('span',{class:'rival-join'},'Join ',P.icon('arrow'))
+      ];
+    }
+    if (r.ai) {
+      const ai = r.ai;
+      return [
+        h('span', { class: 'rival-portrait' }, A?.make('captain-' + ai.team) || crestArt(ai.team)),
+        h('span', { class: 'rr-main' },
+          h('span', { class: 'rr-name' }, ai.name, h('small', { text: 'AI' })),
+          h('span', { class: 'rr-sub', text: ai.tagline })),
+        h('span',{class:'room-link'},
+          h('span', { class: 'rival-level', text: ai.level }),
+          pingEl(null,true)),
+        h('span', { class: 'rival-join' }, 'Join ', P.icon('arrow'))
+      ];
+    }
     const seated = Math.max(0, Math.min(2, r.players | 0));
     const phase = !r.compatible ? ['old', 'Other version'] : r.phase === 'playing' ? ['playing', 'Playing'] : r.phase === 'countdown' ? ['countdown', 'Kick-off'] : ['lobby', seated >= 2 ? 'Seats full' : 'Open'];
     const sub = 'Hosted by ' + r.hostName + ' · ' + plural(r.members | 0, 'person', 'people') + ' in it' + (r.compatible ? '' : ' · build ' + r.build);
-    const q = signal(r.ageMs);
     return [
       h('span', { class: 'rr-ball' }, P.icon('ball')),
       h('span', { class: 'rr-main' }, h('span', { class: 'rr-name', text: r.roomName }), h('span', { class: 'rr-sub', text: sub })),
       h('span', { class: 'rr-seats', title: seated + ' of 2 seats taken' }, h('i', { class: seated >= 1 ? 'home' : '' }), h('i', { class: seated >= 2 ? 'away' : '' })),
       h('span', { class: 'phase phase--' + phase[0], text: phase[1] }),
-      h('span', { class: 'sig', 'data-q': String(q), title: 'Last heard ' + (Math.round((r.ageMs || 0) / 100) / 10) + ' s ago' }, h('i'), h('i'), h('i'), h('i')),
+      pingEl(r.pingMs),
     ];
   }
 
   function renderRooms() {
     const ul = $('#rooms');
-    const rooms = S.rooms.slice().sort((a, b) => (b.compatible ? 1 : 0) - (a.compatible ? 1 : 0) || (PHASE_RANK[a.phase] || 0) - (PHASE_RANK[b.phase] || 0) || String(a.roomName).localeCompare(String(b.roomName)));
+    const rooms = window.NSR_WEB ? S.rooms : S.rooms.slice().sort((a, b) => (b.compatible ? 1 : 0) - (a.compatible ? 1 : 0) || (PHASE_RANK[a.phase] || 0) - (PHASE_RANK[b.phase] || 0) || String(a.roomName).localeCompare(String(b.roomName)));
     const have = new Map($$('.room-row', ul).map((b) => [b.dataset.key, b]));
     const items = rooms.map((r) => {
       const key = roomKey(r);
@@ -1294,7 +1374,16 @@
       have.delete(key);
       btn.classList.toggle('is-off', !r.compatible);
       btn.setAttribute('aria-disabled', String(!r.compatible));
-      btn.setAttribute('aria-label', r.roomName + ', hosted by ' + r.hostName + ', ' + (r.players | 0) + ' of 2 seats taken' + (r.compatible ? '' : ', other version of the game'));
+      btn.setAttribute('aria-label', r.roomName + ', hosted by ' + r.hostName + ', ' + (r.players | 0) + ' of 2 seats taken' + (r.compatible ? '' : ', other version of the game') + (r.pingMs == null ? '' : ', ping ' + r.pingMs + ' ms'));
+      if (!r.ai) btn.title = window.NSR_WEB ? 'Your ping to the room server' : 'Your ping to the host';
+      if (r.listed) {
+        btn.classList.add('public-host');
+        btn.setAttribute('aria-label',roomLabel(r));
+      }
+      if (r.ai) {
+        btn.dataset.level = r.ai.level;
+        btn.setAttribute('aria-label', 'Join ' + r.ai.name + ' · Local AI host · ' + r.ai.level + ' · ' + r.ai.tagline);
+      }
       btn.replaceChildren(...roomParts(r));
       return btn;
     });
@@ -1302,13 +1391,16 @@
     for (const b of have.values()) b.parentElement.remove();
     const current = $$('.room-row', ul).map((b) => b.dataset.key).join('\n');
     const wanted = items.map((b) => b.dataset.key).join('\n');
-    if (current !== wanted) {
-      ul.replaceChildren(...items.map((b) => (b.parentElement && b.parentElement.tagName === 'LI' ? b.parentElement : h('li', null, b))));
-      if (focusKey) {
-        const f = ul.querySelector('[data-key="' + CSS.escape(focusKey) + '"]');
-        if (f) f.focus({ preventScroll: true });
-        else focusScreen('browse');
-      }
+    if (current !== wanted || have.size) {
+      const rows=items.map(b=>b.parentElement?.tagName==='LI'?b.parentElement:h('li',null,b));
+      const firstAI=rooms.findIndex(r=>r.ai);
+      if (firstAI>=0) rows.splice(firstAI,0,h('li',{class:'ai-divider',text:'AI captains'}));
+      ul.replaceChildren(...rows);
+    }
+    if (focusKey && !ul.contains(document.activeElement)) {
+      const f = ul.querySelector('[data-key="' + CSS.escape(focusKey) + '"]');
+      if (f) f.focus({ preventScroll: true });
+      else focusScreen('browse');
     }
     $('#rooms-empty').hidden = rooms.length > 0;
     /* The list arrives a moment after the screen opens: if nobody moved yet, start on its first room. */
@@ -1339,14 +1431,15 @@
 
   async function hostRoom() {
     if (S.busy.has('lobby') || !S.settings) return;
-    await commitName();
-    const name = ($('#room-name').value.trim() || defaultRoomName(S.settings.netplay.name)).slice(0, 24);
     const btn = $('#host-btn');
     setBusy('lobby', true, btn);
-    forgetRoom();
-    S.enteredByMe = true;
     try {
-      S.hostInfo = await call('lobby_host', { roomName: name });
+      await commitName();
+      const name = ($('#room-name').value.trim() || defaultRoomName(S.settings.netplay.name)).slice(0, 24);
+      forgetRoom();
+      S.enteredByMe = true;
+      const visibility=window.NSR_WEB ? {listed:$('#host-public').getAttribute('aria-checked')==='true'} : {};
+      S.hostInfo = await call('lobby_host', { roomName: name, ...visibility });
       S.joinVia = null;
       if (S.room && S.screen !== 'room') go('room');
     } catch (_) {
@@ -1359,17 +1452,17 @@
   async function joinRoom(target, via, btn) {
     const t = String(target || '').trim();
     if (!t) {
-      toast('Type the room code or the host\'s address first.', 'info');
+      toast(window.NSR_WEB ? 'Enter the room code first.' : 'Type the room code or the host\'s address first.', 'info');
       $('#join-target').focus();
       return;
     }
     if (S.busy.has('lobby')) return;
-    await commitName();
     const b = btn || $('#join-btn');
     setBusy('lobby', true, b);
-    forgetRoom();
-    S.enteredByMe = true;
     try {
+      await commitName();
+      forgetRoom();
+      S.enteredByMe = true;
       await call('lobby_join', { target: t });
       S.hostInfo = null;
       S.joinVia = via || t;
@@ -1386,6 +1479,14 @@
   function onRoom(snap) {
     const prev = S.room;
     S.room = snap || null;
+    if (snap?.phase === 'playing' && prev?.phase !== 'playing') {
+      // The lobby may change seats before both engines finish closing.
+      const v = roomView(snap), mt = matchOf(snap.rules);
+      S.lineup = [
+        { team: mt.home, name: v.home?.name || 'Home' },
+        { team: mt.away, name: v.away?.name || 'Away' },
+      ];
+    }
     if (!S.booted) return;
     if (!snap) {
       forgetRoom();
@@ -1396,6 +1497,13 @@
     trackResult(prev, snap);
     if (S.screen !== 'room') go('room');
     else renderRoom();
+    // The web room's lobby snapshot follows the match-end message. Wait until
+    // Ready is enabled before restoring focus so phones don't open chat.
+    if (window.NSR_WEB && prev?.phase === 'playing' && snap.phase === 'lobby' && !S.match) {
+      focusScreen('room', defaultFocus('room'));
+    }
+    if (window.NSR_WEB && prev && !!prev.ai !== !!snap.ai && snap.phase === 'lobby')
+      focusScreen('room', snap.ai ? $('#kickoff-btn') : $('#invite-ai'));
     roomSounds(prev, snap);
     phaseChange(prev, snap);
     seatMoves(snap);
@@ -1403,7 +1511,7 @@
     const picker = $('#ov-team');
     if (!picker.hidden && (snap.phase !== 'lobby' || S.mySeat !== picker.dataset.seat)) closeOverlay(picker);
     const pitches = $('#ov-pitch');
-    if (!pitches.hidden && (snap.phase !== 'lobby' || snap.you !== snap.hostId)) closeOverlay(pitches);
+    if (!pitches.hidden && (snap.phase !== 'lobby' || (snap.you !== snap.hostId && !snap.ai))) closeOverlay(pitches);
   }
 
   /* The room's comings and goings, heard: someone joins or leaves, a player gets ready (or not), a line on the board. */
@@ -1439,14 +1547,16 @@
     S.room = null;
     forgetRoom();
     vsClose(true);
-    if (S.match && S.match.phase !== 'ended') closeMatch();
+    if (S.match && (S.match.phase !== 'ended' || p?.launcher)) closeMatch();
     for (const id of ['#ov-team', '#ov-pitch']) if (!$(id).hidden) closeOverlay($(id));
+    if (window.NSR_WEB && p?.launcher) { go('home'); return; }
     toast(reason, 'bad');
     if (S.screen === 'room') go('browse');
   }
 
   /* What belonged to the room just left. */
   function forgetRoom() {
+    S.lineup = S.final = null;
     Object.assign(S, { roomKey: null, mySeat: undefined, enteredByMe: false, result: null, awaitResult: false, kickAtMs: -1, playMarkAt: -1, matchReason: null });
     if (!S.room) S.hostInfo = null;
   }
@@ -1486,6 +1596,8 @@
     const lastAt = chat.length ? chat[chat.length - 1].atMs : -1;
     const was = prev ? prev.phase : null;
     if (snap.phase === 'countdown' || snap.phase === 'playing') {
+      if (was === 'lobby' && S.match?.phase === 'ended') closeMatch();
+      S.final = null;
       if (S.kickAtMs < 0 || (was === 'lobby' && snap.phase === 'countdown')) {
         S.kickAtMs = lastAt;
         S.result = null;
@@ -1495,6 +1607,7 @@
       if (snap.phase === 'playing') S.playMarkAt = lastAt;
       return;
     }
+    if (S.final) return; // A later room status line must not overwrite the engine score.
     if (was === 'playing') {
       S.awaitResult = true;
       S.awaitUntil = performance.now() + 8000;
@@ -1530,14 +1643,41 @@
     };
   }
 
-  function pingEl(ms) {
-    if (ms == null) return h('span', { class: 'ping', title: 'Not measured yet' }, h('span', { class: 'sig', 'data-q': '0' }, h('i'), h('i'), h('i'), h('i')), '—');
-    const q = ms <= 30 ? 4 : ms <= 60 ? 3 : ms <= 120 ? 2 : 1;
-    return h('span', { class: 'ping', title: 'Round trip to the host: ' + ms + ' ms' }, h('span', { class: 'sig', 'data-q': String(q) }, h('i'), h('i'), h('i'), h('i')), ms + ' ms');
+  function roomLabel(r) {
+    const ping=r.pingMs==null?'Ping pending':'Your ping '+r.pingMs+' ms';
+    return 'Join '+r.hostName+' · '+r.roomName+' · '+teamInfo(r.team).name+' · '+r.speed+'% · 1 open seat · '+ping;
+  }
+
+  function pingEl(ms, local=false) {
+    if (local) return h('span',{class:'local-ai',title:'This AI runs on your device',text:'Local'});
+    const q = ms == null ? 0 : ms <= 30 ? 4 : ms <= 60 ? 3 : ms <= 120 ? 2 : 1;
+    const target=window.NSR_WEB?'room server':'host';
+    const title=ms==null?'Waiting for ping':'Round trip to the '+target+' is '+ms+' ms';
+    return h('span', { class:'ping', title, 'aria-label':title, 'data-q':String(q) },
+      h('span', {class:'sig','data-q':String(q),'aria-hidden':'true'},h('i'),h('i'),h('i'),h('i')),
+      ms==null?'—':ms+' ms');
+  }
+
+  // Replace just the meter. A measurement should never move focus or
+  // reset a player's chat, team selection or ready state.
+  function onPing({roomCode,id,ms}) {
+    if (roomCode && S.screen==='browse') {
+      const r=S.rooms.find(room=>room.roomCode===roomCode);
+      const card=$('.public-host[data-key="'+CSS.escape(roomCode)+'"]');
+      if (!r || !card) return;
+      r.pingMs=ms;
+      card.setAttribute('aria-label',roomLabel(r));
+      $('.ping',card)?.replaceWith(pingEl(ms));
+    } else if (id && S.screen==='room') {
+      const member=S.room?.members.find(m=>m.id===id);
+      if (!member || member.ai) return;
+      member.pingMs=ms;
+      $('#scr-room [data-member="'+id+'"] .m-ping')?.replaceChildren(pingEl(ms));
+    }
   }
 
   function memberCard(m, v, compact) {
-    const kick = v.isHost && m.id !== v.you && v.phase === 'lobby'
+    const kick = v.isHost && !m.ai && m.id !== v.you && v.phase === 'lobby'
       ? h('button', { class: 'kick', type: 'button', 'data-key': 'kick-' + m.id, title: 'Send ' + m.name + ' off', 'aria-label': 'Send ' + m.name + ' off the room', onclick: () => kickMember(m) }, h('i', { class: 'red-card' }))
       : null;
     const name = [
@@ -1547,12 +1687,12 @@
     ];
     if (compact)
       return h('div', { class: 'member member--line' + (m.id === v.you ? ' is-you' : ''), 'data-member': String(m.id) },
-        h('div', { class: 'm-main' }, name), h('span', { class: 'm-ping' }, pingEl(m.pingMs)), kick);
+        h('div', { class: 'm-main' }, name), h('span', { class: 'm-ping' }, pingEl(m.pingMs,m.ai)), kick);
     return h('div', { class: 'member' + (m.id === v.you ? ' is-you' : ''), 'data-member': String(m.id) },
       h('div', { class: 'm-main' }, name),
       h('div', { class: 'm-meta' },
-        m.seat !== 'bench' ? h('span', { class: 'ready-pill' + (m.ready ? ' on' : '') }, h('i'), m.ready ? 'Ready' : 'Not ready') : null,
-        h('span', { class: 'm-ping' }, pingEl(m.pingMs)),
+        m.seat !== 'bench' ? h('span', { class: 'ready-pill' + (m.ready || v.r.ai ? ' on' : '') }, h('i'), m.ready || v.r.ai ? 'Ready' : 'Not ready') : null,
+        h('span', { class: 'm-ping' }, pingEl(m.pingMs,m.ai)),
         m.inMatch ? h('span', { class: 'tag', text: 'In the match' }) : null),
       kick);
   }
@@ -1593,12 +1733,13 @@
     const mt = matchOf(r.rules), cur = seat === 'home' ? mt.home : mt.away, fav = favouriteTeam();
     const ov = $('#ov-team');
     ov.dataset.seat = seat;
-    $('#team-pick-sub').textContent = (seat === 'home' ? 'Home, player 1' : 'Away, player 2') + ' · on ' + groundName(mt.ground) +
-      '. A new team asks both players to get ready again; the same school on both sides is fine (Away wears its second kit).';
+    $('#team-pick-sub').textContent = (seat === 'home' ? 'Home' : 'Away') + ' · ' + groundName(mt.ground) +
+      ' · Changing teams resets ready status. In a mirror match, Away wears the second kit.';
     const cards = MATCH.TEAMS.map((t, i) => h('button', {
       class: 'team-card', type: 'button', role: 'radio', 'aria-checked': String(i === cur), 'data-team': String(i),
-      'aria-label': t.name + ', ' + t.jp + (i === fav ? ', your favourite' : ''), onclick: () => chooseTeam(seat, i),
+      'aria-label': t.name + ', ' + t.jp + ', ' + t.guardian + (i === fav ? ', your favourite' : ''), onclick: () => chooseTeam(seat, i),
     }, crestArt(i, 'card-crest'), h('b', { class: 'team-jp', lang: 'ja', text: t.jp }), h('span', { class: 'team-en', text: t.name }),
+    h('span', { class: 'team-guardian', text: t.guardian }),
     i === fav ? h('span', { class: 'tag tag--fav', text: 'Favourite' }) : null));
     $('#team-cards').replaceChildren(...cards);
     openOverlay(ov, { cancel: () => closeOverlay(ov) });
@@ -1618,7 +1759,7 @@
   /* The host's choice of ground: six cards, one for each pitch (a change asks both players to get ready again). */
   function openPitchPicker() {
     const r = S.room;
-    if (!r || r.you !== r.hostId || r.phase !== 'lobby') return;
+    if (!r || (r.you !== r.hostId && !r.ai) || r.phase !== 'lobby') return;
     const cur = matchOf(r.rules).ground;
     const ov = $('#ov-pitch');
     const cards = Array.from({ length: GROUND_COUNT }, (_, i) => h('button', {
@@ -1647,13 +1788,62 @@
     ];
   }
 
+  let inviteLevel = 'Normal';
+  function setupRivals() {
+    const visibility=h('div',{id:'host-visibility',class:'seg seg--small',role:'radiogroup','aria-label':'Room visibility'});
+    for (const [id,label] of [['public','Public'],['code','Code only']]) {
+      visibility.append(h('button',{id:'host-'+id,type:'button',role:'radio','aria-checked':String(id==='public'),
+        onclick:event=>{
+          for (const b of visibility.children) b.setAttribute('aria-checked',String(b===event.currentTarget));
+        }},label));
+    }
+    $('#host-btn').before(visibility);
+    const levels = h('div', { class: 'seg seg--small', role: 'radiogroup', 'aria-label': 'AI difficulty', id: 'ai-levels' },
+      ['Easy','Normal','Hard'].map(level => h('button', { type:'button', role:'radio', 'data-level':level, onclick: () => {
+        if (!S.room || S.room.phase !== 'lobby') return;
+        inviteLevel = level;
+        if (S.room.ai) quietly(call('lobby_ai', {level}));
+        else renderRivals(roomView(S.room));
+      } },level)));
+    $('.room-actions').before(h('div', {id:'rival-bar', hidden:true},
+      h('button',{class:'btn btn--gold',id:'invite-ai',type:'button',onclick:()=>quietly(call('lobby_ai',{level:inviteLevel}))},P.icon('plus'),'Invite AI'),
+      h('b',{id:'ai-name'}), levels,
+      h('button',{id:'remove-ai',class:'btn btn--small',type:'button',onclick:()=>quietly(call('lobby_ai',{remove:true}))},'Remove AI')));
+  }
+
+  function renderRivals(v) {
+    const {r,me}=v, ai=r.ai;
+    const show=!!ai || v.isHost && r.members.length===1 && me && me.seat!=='bench';
+    $('#rival-bar').hidden=!show;
+    $('#invite-ai').hidden=!!ai;
+    $('#invite-ai').disabled=v.phase!=='lobby';
+    $('#ai-name').hidden=!ai;
+    $('#ai-name').textContent=ai ? ai.name+' · AI' : '';
+    $('#remove-ai').hidden=!ai || ai.hosted;
+    $('#remove-ai').disabled=v.phase!=='lobby';
+    for (const b of $$('#ai-levels button')) {
+      b.disabled=v.phase!=='lobby';
+      b.setAttribute('aria-checked',String(b.dataset.level===(ai?.level || inviteLevel)));
+    }
+    $('#scr-room').classList.toggle('has-rival',!!ai);
+    $('#room-code').hidden=!!ai;
+    $('#bench').hidden=!!ai;
+    $('#ready-btn').hidden=!!ai;
+    $('#rule-mode').hidden=!!ai;
+    $('#rule-delay').parentElement.hidden=!!ai;
+    $('#delay-note').hidden=!!ai;
+    if (ai) $('#mode-note').textContent=ai.tagline+'. Both teams use the same match rules and speed.';
+  }
+
   function renderRoom() {
     const r = S.room;
     if (!r) return;
     const v = roomView(r);
 
     $('#room-h').textContent = r.roomName;
-    const sub = [v.host ? (v.isHost ? 'You host this room' : 'Hosted by ' + v.host.name) : null, plural(r.members.length, 'person', 'people') + ' here'];
+    const sub = r.ai ? [r.ai.hosted ? 'Hosted by '+r.ai.name+' · AI' : 'AI friendly',r.ai.tagline] :
+      [v.host ? (v.isHost ? 'You host this room' : 'Hosted by ' + v.host.name) : null, plural(r.members.length, 'person', 'people') + ' here'];
+    if (window.NSR_WEB && !r.ai) sub.push(r.listed?'Public':'Code only');
     if (r.matchesPlayed) sub.push(plural(r.matchesPlayed, 'match', 'matches') + ' played');
     $('#room-sub').textContent = sub.join(' · ');
     const phase = $('#room-phase');
@@ -1709,21 +1899,21 @@
     } else {
       for (const m of r.members) {
         const slot = $('#scr-room [data-member="' + m.id + '"] .m-ping');
-        if (slot) slot.replaceChildren(pingEl(m.pingMs));
+        if (slot) slot.replaceChildren(pingEl(m.pingMs,m.ai));
       }
     }
 
     const ready = $('#ready-btn');
     const seated = !!(v.me && v.me.seat !== 'bench');
     const readyNow = !!(v.me && v.me.ready);
-    ready.disabled = !seated || r.phase !== 'lobby';
+    ready.disabled = !!r.ai || !seated || r.phase !== 'lobby';
     ready.setAttribute('aria-checked', String(readyNow));
     $('#ready-label').textContent = !seated ? 'Take a seat to play' : readyNow ? 'Ready!' : 'Ready?';
 
     const kick = $('#kickoff-btn');
-    kick.hidden = !v.isHost;
+    kick.hidden = !v.isHost && !r.ai;
     const both = !!(v.home && v.away && v.home.ready && v.away.ready);
-    kick.disabled = !both || r.phase !== 'lobby';
+    kick.disabled = (!both && !r.ai) || r.phase !== 'lobby';
     kick.title = 'The game opens straight at kick-off: ' + fixture(mt) + '.';
     let why;
     if (r.phase === 'countdown') why = 'Kick-off: ' + fixture(mt) + '!';
@@ -1734,9 +1924,11 @@
       why = 'Waiting for ' + late.join(' and ') + ' to get ready.';
     } else why = (v.isHost ? 'Both ready! Kick off and ' : 'Both ready: when the host kicks off, ') + fixture(mt) + ' starts at once, no menus.';
     if (!v.isHost && r.phase === 'lobby' && !(both)) why += ' The host kicks off.';
-    $('#kickoff-why').textContent = why;
+    $('#kickoff-why').textContent = r.ai && r.phase==='lobby' ? r.ai.name+' is ready. '+r.ai.tagline+'.' : why;
 
-    renderRules(r.rules, v.isHost, r.phase);
+    renderRules(r.rules, !r.duel && (v.isHost || !!r.ai), r.phase);
+    if (window.NSR_WEB) renderRivals(v);
+    window.NSR_WEB?.arena?.room(r);
     renderChat(r);
   }
 
@@ -1744,6 +1936,10 @@
     const can = isHost && phase === 'lobby';
     const mt = matchOf(rules);
     renderPitchPick(mt.ground, can);
+    for (const b of $$('#rule-speed button')) {
+      b.setAttribute('aria-checked', String(+b.dataset.speed === rules.speed));
+      b.disabled = !can;
+    }
     for (const b of $$('#rule-mode button')) {
       b.setAttribute('aria-checked', String(b.dataset.mode === rules.mode));
       b.disabled = !can;
@@ -1773,8 +1969,10 @@
     if (!S.room) return;
     const mt = matchOf(S.room.rules);
     const rules = Object.assign({ homeTeam: mt.home, awayTeam: mt.away, ground: mt.ground }, S.room.rules, patch);
+    if (window.NSR_WEB && !rules.removeSlowdown) rules.speed = 100;
     S.room.rules = rules;
-    renderRules(rules, S.room.you === S.room.hostId, S.room.phase);
+    renderRules(rules, S.room.you === S.room.hostId || !!S.room.ai, S.room.phase);
+    if (S.room.ai) renderRivals(roomView(S.room));
     quietly(call('lobby_rules', { rules }));
   }
 
@@ -1847,7 +2045,7 @@
       return;
     }
     const host = r.you === r.hostId;
-    const ok = await confirmBox(host
+    const ok = await confirmBox(r.ai ? {title:'Leave this match?',text:'Return to the online rooms.',yes:'Leave',no:'Stay'} : host
       ? { title: 'Close the room?', text: 'You host it: everybody in it goes back to the list of rooms.', yes: 'Close room', no: 'Stay', danger: true }
       : { title: 'Leave the room?', text: 'You can join again while it is open.', yes: 'Leave', no: 'Stay' });
     if (!ok) return;
@@ -1931,7 +2129,7 @@
     $('#vs-cap-away').replaceChildren(...captain('away', mt.away));
     const school = (seat, t, m) => [crestArt(t, 'vs-crest'), h('span', { class: 'vs-names' },
       h('b', { class: 'vs-jp', lang: 'ja', text: teamInfo(t).jp }),
-      h('span', { class: 'vs-en', text: teamInfo(t).name + (seat === 'away' && mt.home === mt.away ? ' · 2nd kit' : '') }),
+      h('span', { class: 'vs-en', text: teamInfo(t).name + ' · ' + (seat === 'away' && mt.home === mt.away ? '2nd kit' : teamInfo(t).guardian) }),
       h('span', { class: 'vs-who', text: m ? m.name : seat === 'home' ? 'Home' : 'Away' }))];
     $('#vs-school-home').replaceChildren(...school('home', mt.home, v.home));
     $('#vs-school-away').replaceChildren(...school('away', mt.away, v.away));
@@ -1942,6 +2140,7 @@
 
   function vsOpen() {
     if (S.vs) return;
+    closeCredits();
     S.vs = { kicked: false };
     vsFill();
     const ov = $('#ov-vs');
@@ -2012,8 +2211,10 @@
   function onMatch(m) {
     if (!m) return;
     S.match = m;
+    S.final = null;
     clearTimeout(S.matchTimer);
     if (m.phase === 'starting' || m.phase === 'playing') {
+      closeCredits();
       if (S.vs && !S.vs.kicked) vsKick();
       if (m.phase === 'playing') later('away', 2600, () => { if (S.match && S.match.phase === 'playing') AU.away(true); });
     }
@@ -2021,11 +2222,23 @@
       vsClose(true);
       clearTimeout(timers.away);
       AU.away(false);
-      fullTimeSounds();
+      const full = /^full[ -]?time$/i.test(m.reason || '');
+      if (full) fullTimeSounds();
       refreshSettings();
       if (m.reason) S.matchReason = m.reason;
       S.endedAt = performance.now();
-      S.matchTimer = setTimeout(closeMatch, 9000);
+      if (window.NSR_WEB && m.reason === 'A player ended the match.') {
+        closeMatch();
+        return;
+      }
+      if (full && S.lineup && Array.isArray(m.score) && m.score.length === 2 &&
+          m.score.every(n => Number.isInteger(n) && n >= 0 && n <= 99)) {
+        S.final = { players: S.lineup, score: m.score, slot: m.slot };
+        S.result = S.lineup.map((player, i) => player.name + ' ' + m.score[i]).join('  ·  ');
+        S.awaitResult = false;
+        if (S.room?.phase === 'lobby') renderRoom();
+      }
+      S.matchTimer = setTimeout(closeMatch, S.final ? 14000 : 9000);
     }
     if (S.vs) return;
     showMatch();
@@ -2044,12 +2257,25 @@
   function renderMatch() {
     const m = S.match;
     if (!m) return;
+    if (S.final && m.phase === 'ended') {
+      if ($('#final-stage').hidden) {
+        $('#match-card').replaceChildren();
+        $('#match-card').hidden = true;
+        $('#ov-match').setAttribute('aria-labelledby', 'final-heading');
+        window.NSR_FINISH.show(S.final, closeMatch, () => {
+          clearTimeout(S.matchTimer);
+          S.matchTimer = setTimeout(closeMatch, 14000);
+        });
+        window.NSR_WEB?.arena?.final();
+      }
+      return;
+    }
     const v = S.room ? roomView(S.room) : null;
     const mt = matchOf(S.room && S.room.rules);
     const mine = m.slot === 0 ? mt.home : m.slot === 1 ? mt.away : null;
     const side = m.slot === 0 ? 'Home (player 1)' : m.slot === 1 ? 'Away (player 2)' : null;
     const ended = m.phase === 'ended';
-    const fullTime = ended && (!m.reason || /full[ -]?time/i.test(m.reason));
+    const fullTime = ended && /^full[ -]?time$/i.test(m.reason || '');
     const title = ended ? (fullTime ? 'FULL TIME' : 'MATCH OVER') : m.phase === 'starting' ? 'KICK OFF!' : 'MATCH ON';
     const card = $('#match-card');
     const team = (which, t, player) => h('div', { class: 'match-side match-side--' + which }, crestArt(t, 'ms-crest'),
@@ -2069,10 +2295,10 @@
     if (m.phase === 'starting') {
       kids.push(h('p', { class: 'sub', text: 'Straight to kick-off: no title, no menus.' }), h('p', { class: 'detail', text: you }));
     } else if (m.phase === 'playing') {
-      kids.push(h('p', { class: 'sub', text: 'Match in progress, in the game\'s own window.' }),
-        h('p', { class: 'detail', text: you + 'At full time you come back here. Escape ends the match for both of you.' }));
+      kids.push(h('p', { class: 'sub', text: window.NSR_WEB ? 'Starting your match…' : 'Match in progress, in the game\'s own window.' }),
+        h('p', { class: 'detail', text: you + (window.NSR_WEB ? 'Press Enter or Options to pause for both players.' : 'At full time you come back here. Escape ends the match for both of you.') }));
     } else {
-      const reason = S.result || (fullTime ? 'Good game!' : capital(m.reason));
+      const reason = S.result || (fullTime ? 'Good game!' : m.reason ? capital(m.reason) : 'Returning to the lobby…');
       kids.push(h('p', { class: 'sub', text: reason }),
         h('button', { class: 'btn btn--gold', type: 'button', 'data-default': '', onclick: closeMatch }, 'Back to the room'),
         h('small', { class: 'auto', text: 'Back to the room by itself in a few seconds.' }));
@@ -2090,13 +2316,16 @@
     clearTimeout(S.matchTimer);
     S.match = null;
     closeOverlay($('#ov-match'));
+    window.NSR_FINISH.close();
+    $('#match-card').hidden = false;
+    $('#ov-match').setAttribute('aria-labelledby', 'match-h');
     if (S.room && S.screen === 'room' && !topOverlay()) focusScreen('room', defaultFocus('room'));
   }
   /* ---------- hints bar ---------- */
 
   function renderHints() {
     const pad = document.documentElement.dataset.input === 'pad';
-    const k = (pk, kk) => (pad ? pk : kk);
+    const k = (pk, kk) => (pad ? (window.NSR_WEB?.psMarks?.[pk.toLowerCase()] || pk) : kk);
     let items;
     if (S.capture) items = [[S.capture.device === 'gamepad' ? 'Esc' : k('B', 'Esc'), 'Cancel', S.capture.device === 'gamepad' ? false : pad]];
     else if (topOverlay()) items = [[k('A', 'Enter'), 'Choose'], [k('B', 'Esc'), 'Back']];
@@ -2105,7 +2334,7 @@
       items = [[k('A', 'Enter'), 'Choose']];
       if (S.screen !== 'home' && S.screen !== 'first-run') items.push([k('B', 'Esc'), S.screen === 'room' ? 'Leave' : 'Back']);
       items.push([k('D-pad', '← ↑ → ↓'), 'Move']);
-      if (S.screen === 'controls' && pad) items.push(['LB RB', 'Player']);
+      if (S.screen === 'controls' && pad) items.push([window.NSR_WEB?.psMarks ? 'L1 R1' : 'LB RB', 'Player']);
     }
     $('#hints').replaceChildren(...items.map(([key, what, asPad]) => h('span', { class: 'hint' }, h('span', { class: (asPad == null ? pad : asPad) ? 'padb' : 'kbd', text: key }), what)));
   }
@@ -2182,6 +2411,7 @@
   const QUIET_KEYS = /^(Tab|Shift|Control|Alt|Meta|AltGraph|CapsLock|NumLock|ScrollLock|ContextMenu|F\d+|Unidentified)$/;
 
   function onKeyDown(e) {
+    if (window.NSR_WEB?.arena?.busy()) return;
     setInput('keys');
     AU.unlock();
     S.untouched = false;
@@ -2197,7 +2427,7 @@
         liveActions();
       }
     }
-    if (S.screen === 'home' && S.attract && !topOverlay() && !QUIET_KEYS.test(e.key)) {
+    if (S.screen === 'home' && S.attract && !topOverlay() && !$('#footer').contains(e.target) && !QUIET_KEYS.test(e.key)) {
       e.preventDefault();
       if (!e.repeat) pressStart();
       return;
@@ -2215,6 +2445,7 @@
     }
     const dir = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }[e.key];
     if (dir) {
+      if (t.id === 'license-text' && (dir === 'up' || dir === 'down')) return;
       if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
       if ((typing || isRange(t)) && (dir === 'left' || dir === 'right')) return;
       e.preventDefault();
@@ -2257,8 +2488,15 @@
 
   function padFrame(now) {
     requestAnimationFrame(padFrame);
-    if (S.screen === 'home' && !S.attract && now - S.idleAt > ATTRACT_MS) attractAgain();
-    const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter((p) => p && p.connected) : [];
+    if (window.NSR_WEB?.playing) { GP.locked = true; return; }
+    if (S.screen === 'home' && !S.attract && !topOverlay() && now - S.idleAt > ATTRACT_MS) attractAgain();
+    const pads = window.NSR_WEB ? window.NSR_WEB.pads() :
+      navigator.getGamepads ? Array.from(navigator.getGamepads()).filter((p) => p && p.connected) : [];
+    if (window.NSR_WEB?.updatePads(pads)) {
+      buildPadArt();
+      renderHints();
+      if (S.screen === 'controls') renderControls();
+    }
     if (S.screen === 'controls') livePad(pads);
     if (!pads.length || !document.hasFocus()) {
       GP.prev = {};
@@ -2269,6 +2507,13 @@
       padCapture(pads);
       GP.prev = { 0: true, 1: true };
       return;
+    }
+    if (window.NSR_WEB && !window.NSR_WEB.padMenus) return;
+    if (GP.locked) {
+      if (pads.some(p => K.padBusy(p))) return;
+      GP.locked = false;
+      GP.prev = {};
+      GP.dir = null;
     }
     const held = (i) => pads.some((p) => p.buttons[i] && p.buttons[i].pressed);
     const down = { 0: held(0), 1: held(1), 4: held(4), 5: held(5), 9: held(9) };
@@ -2287,7 +2532,7 @@
       S.untouched = false;
       S.idleAt = now;
     }
-    if (S.screen === 'home' && S.attract && !topOverlay() && (edge(0) || edge(1) || edge(9))) {
+    if (S.screen === 'home' && S.attract && !topOverlay() && !$('#footer').contains(document.activeElement) && (edge(0) || edge(1) || edge(9))) {
       AU.unlock();
       pressStart();
       GP.prev = down;
@@ -2321,6 +2566,10 @@
 
   function padDir(dir) {
     const a = document.activeElement;
+    if (a.id === 'license-text' && (dir === 'up' || dir === 'down')) {
+      a.scrollTop += dir === 'up' ? -80 : 80;
+      return;
+    }
     if (isRange(a) && (dir === 'left' || dir === 'right')) {
       const step = Number(a.max) >= 100 ? 5 : 1;
       const v = Math.min(Number(a.max), Math.max(Number(a.min), Number(a.value) + (dir === 'left' ? -step : step)));
@@ -2367,6 +2616,10 @@
     for (const p of pads) {
       const n = K.padPressed(p);
       if (n) {
+        if (window.NSR_WEB && n === 'start' && c.action !== 'start') {
+          hint('Start / Options pauses the match. Choose another button.', 'warn');
+          return;
+        }
         finishCapture(n);
         return;
       }
@@ -2464,9 +2717,26 @@
     $('#menu').addEventListener('focusin', help);
     $('#menu').addEventListener('mouseover', help);
     $('#open-root').addEventListener('click', () => quietly(call('open_folder', { what: 'root' })));
+    $('#credits-btn').addEventListener('click', () => openOverlay($('#credits-dialog'), { cancel: closeCredits }));
+    $('#credits-close').addEventListener('click', closeCredits);
+    $('#credits-licenses').addEventListener('click', showLicenses);
+    $('#license-close')?.addEventListener('click', closeLicenses);
     $('#ters-badge').addEventListener('click', () => quietly(call('open_url', { url: 'https://ters.co' })));
     $('#run-hide').addEventListener('click', () => closeOverlay($('#ov-running')));
 
+    if (window.NSR_WEB?.matchSpeeds) {
+      setupRivals();
+      $('#hw-h').textContent = 'Match speed';
+      $('#hw-h').after(speedControl('match-speed', speed => save(st => {
+        st.speed = speed;
+        st.removeSlowdown = true;
+      }, 'speed')), h('p', { class: 'note', text: 'Players, ball and match clock speed up together. Music keeps its tempo.' }));
+      $('#slow-d').textContent = 'Switch off for original console timing at 100%.';
+      $('#smooth-d').textContent = 'Smooth movement between game updates.';
+      $('#rule-pitch').parentElement.after(h('div', { class: 'speed-row' },
+        h('span', { class: 'pitch-l', text: 'Match speed' }),
+        speedControl('rule-speed', speed => sendRules({ speed, removeSlowdown: true }))));
+    }
     $$('#seg-full button').forEach((b) => b.addEventListener('click', () => {
       const v = b.dataset.full === '1';
       save((st) => { st.fullscreen = v; }, 'fullscreen');
@@ -2475,7 +2745,10 @@
       $(id).addEventListener('click', () => {
         if (!S.settings) return;
         const v = !S.settings[key];
-        save((st) => { st[key] = v; }, key);
+        save((st) => {
+          st[key] = v;
+          if (window.NSR_WEB && key === 'removeSlowdown' && !v) st.speed = 100;
+        }, key);
       });
     const vol = $('#volume');
     vol.addEventListener('input', () => {
@@ -2609,6 +2882,7 @@
       };
       const pollPad = () => {
         if (closing) return;
+        if (window.NSR_WEB && !window.NSR_WEB.padMenus) return;
         const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()).filter((p) => p && p.connected) : [];
         if (pads.some((p) => p.buttons && p.buttons.some((b) => b && b.pressed))) { finish(true); return; }
         padRaf = requestAnimationFrame(pollPad);
@@ -2625,20 +2899,38 @@
   }
 
   async function boot() {
-    if (!window.__TAURI__) {
+    if (!window.__TAURI__ && !window.NSR_WEB) {
       try {
         await loadScript('mock.js');
       } catch (_) {
         /* nothing to talk to */
       }
     }
-    if (!window.__TAURI__ || !window.__TAURI__.core || !window.__TAURI__.event) {
+    const backend = window.NSR_WEB || window.__TAURI__;
+    if (!backend?.core || !backend?.event) {
       document.body.classList.add('ready');
       toast('The launcher\'s window could not reach the program. Start Nekketsu-Soccer-Recomp.exe again.', 'bad', { ms: 600000 });
       return;
     }
-    invoke = window.__TAURI__.core.invoke;
-    listen = window.__TAURI__.event.listen;
+    invoke = backend.core.invoke;
+    listen = backend.event.listen;
+    if (!window.NSR_WEB && !window.__NSR_MOCK__) {
+      fetch('world/config.js').then(async response => {
+        if (!response.ok || !(await response.text()).startsWith('export const BUILD')) return;
+        const world = h('button', {class:'btn btn--gold', text:'World League'});
+        world.onclick = async () => {
+          world.disabled = true;
+          try { await call('lobby_browse', {on:false}); } catch {}
+          location.assign('world/index.html');
+        };
+        $('#scr-browse .tag--lan').after(world);
+      }).catch(() => {});
+    }
+    window.NSR_WEB?.setupArena({
+      commit:commitName,notify:text=>toast(text,'bad'),
+      extend:()=>clearTimeout(S.matchTimer),
+      finish:()=>{if(S.match?.phase==='ended')closeMatch();}
+    });
     makeGrain();
     pixelize(document);
     buildShapes();
@@ -2646,8 +2938,8 @@
     buildPadArt();
     buildPad8();
     buildFavourites();
-    $('#rooms-led').replaceChildren(P.led('ROOMS ON YOUR NETWORK'));
-    $('#rooms-marquee').replaceChildren(P.led('LOOKING FOR ROOMS'));
+    $('#rooms-led').replaceChildren(P.led(window.NSR_WEB ? 'OPEN ROOMS' : 'ROOMS ON YOUR NETWORK'));
+    $('#rooms-marquee').replaceChildren(P.led(window.NSR_WEB ? '1 VS 1' : 'LOOKING FOR ROOMS'));
     wire();
     renderHints();
 
@@ -2656,6 +2948,7 @@
       listen('rom-result', (e) => onRomResult(e.payload)),
       listen('drop-hover', (e) => onDropHover(e.payload)),
       listen('lobby-rooms', (e) => onRooms(e.payload)),
+      listen('lobby-ping', (e) => onPing(e.payload)),
       listen('lobby-room', (e) => onRoom(e.payload)),
       listen('lobby-closed', (e) => onClosed(e.payload)),
       listen('match', (e) => onMatch(e.payload)),
@@ -2681,8 +2974,9 @@
     if (mock.joinVia) S.joinVia = mock.joinVia;
 
     S.booted = true;
-    const first = !status || status.rom === 'missing' ? 'first-run' : S.room ? 'room' : SCREENS[mock.start] ? mock.start : 'home';
-    const wantSplash = !window.__NSR_MOCK__ || mock.scenario === 'splash';
+    const desktopLeague = window.NSR_WEB && window.__TAURI__;
+    const first = !status || status.rom === 'missing' ? 'first-run' : S.room ? 'room' : desktopLeague ? 'browse' : SCREENS[mock.start] ? mock.start : 'home';
+    const wantSplash = !desktopLeague && (!window.__NSR_MOCK__ || mock.scenario === 'splash');
     loadMedia(first);
     const reveal = () => {
       document.body.classList.add('ready');

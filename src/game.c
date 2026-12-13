@@ -124,6 +124,9 @@ static void frame_end(void *ctx)
     (void)ctx;
     if (intro_turn()) return;
     s_frame++;
+    nsr_counter_step();
+    nsr_surface_frame();
+    nsr_goal_step();
     nsr_overlay_frame_end();
     if (s_go_on && !cyc_state_load_file(s_place, err, sizeof err)) fprintf(stderr, "%s\n", err);
     s_go_on = false;
@@ -159,11 +162,32 @@ static const uint32_t *present(void *ctx, int *width, int *height)
 {
     (void)ctx;
     if (s_intro && s_frames_in) return intro_present(width, height);
+    const uint32_t *cut = nsr_counter_picture(width, height);
+    if (cut) return cut;
+    const uint32_t *goal = nsr_goal_picture(width, height);
+    if (goal) return goal;
     const uint32_t *p = nsr_overlay_present(NULL, width, height);
+    bool ribbon = pitch_screen(0,0,NULL,NULL) && pitch_line(0);
+    if (ribbon || nsr_goal_revealing() || nsr_counter_sliding()) {
+        static uint32_t view[CYC_VIDEO_MAX_WIDTH * 240];
+        if (!p) p = cyc_render_present(width, height);
+        if (p && *width <= CYC_VIDEO_MAX_WIDTH && *height == 240) {
+            memcpy(view, p, *width * *height * sizeof *view);
+            if (ribbon) {
+                int trim = s_four && *width == 256;
+                nsr_hud(view + NSR_FIELD_ROWS * *width + 8*trim, *width - 16*trim,
+                        *height - NSR_FIELD_ROWS - 10*trim, *width, p, *width);
+            }
+            if (nsr_counter_sliding()) nsr_counter_slide(view, *width, *height, false);
+            else if (nsr_goal_revealing()) nsr_goal_reveal(view, *width, *height, false);
+            p = view;
+        }
+    }
     return s_four ? four_by_three(p, width, height) : p;
 }
 
 static const CycHostExtras EXTRAS = {
+    .audio_rate = 48000, .audio_mix = nsr_goal_mix,
     .present = present, .power_on = power_on, .frame_begin = frame_begin, .frame_end = frame_end, .event = event,
     .options = OPTIONS, .option_count = sizeof OPTIONS / sizeof OPTIONS[0], .option = option,
 };
@@ -171,6 +195,12 @@ static const CycHostExtras EXTRAS = {
 const CycHostExtras *cyc_host_extras(void)
 {
     static bool once;
-    if (!once) { once = true; nsr_sprites("all"); nsr_pace("steady"); nsr_online_keys(); }
+    if (!once) {
+        once = true;
+        nsr_sprites("all");
+        nsr_pace("steady");
+        if (!nsr_register_counter()) fprintf(stderr, "nsr: counter registration failed\n");
+        nsr_online_keys();
+    }
     return &EXTRAS;
 }

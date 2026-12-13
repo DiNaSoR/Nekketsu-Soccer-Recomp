@@ -1,0 +1,19 @@
+{
+  "voice_id": "Mv8AjrYZCBkdsmDHNwcB",
+  "body": {
+    "text": "[furious] [shouts] りゅうじん、もえろおっ！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "qRvbi3c1bP8iwtn8f7ur",
+    "history-item-id": "F8aSBzmmVPkFGYOIeLeQ",
+    "x-trace-id": "296373495d17b78acbe336c9298b0dd9",
+    "character-cost": "15"
+  }
+}

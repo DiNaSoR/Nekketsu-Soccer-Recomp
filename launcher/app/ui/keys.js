@@ -85,12 +85,15 @@
 
   function padLabel(v) {
     if (isNone(v)) return '';
+    if (window.NSR_WEB?.psNames?.[v]) return window.NSR_WEB.psNames[v];
     return PAD_LABEL[String(v).toLowerCase()] || String(v);
   }
 
   /* What a gamepad glyph shows: { kind: face|dpad|shoulder|stick|menu, mark, dir } */
   function padGlyph(v) {
     const s = String(v || '').toLowerCase();
+    const mark = window.NSR_WEB?.psMarks?.[s];
+    if (mark) return { kind: ['a','b','x','y'].includes(s) ? 'face' : /shoulder|trigger/.test(s) ? 'shoulder' : 'menu', mark };
     if (['a', 'b', 'x', 'y'].includes(s)) return { kind: 'face', mark: s.toUpperCase() };
     if (s.startsWith('dp')) return { kind: 'dpad', dir: s.slice(2) };
     const SH = { leftshoulder: 'LB', rightshoulder: 'RB', 'lefttrigger+': 'LT', 'righttrigger+': 'RT' };

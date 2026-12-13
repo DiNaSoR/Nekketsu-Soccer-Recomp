@@ -5,8 +5,8 @@
 //! [`DISCOVERY_GROUP`] on each interface, and both on loopback (`127.255.255.255`, and the group on
 //! `127.0.0.1`) for launchers on the same PC, which then hear the room even without a network. A
 //! browser binds the port with `SO_REUSEADDR`, so every browser of the PC gets every broadcast and
-//! multicast datagram (Windows hands unicast to one socket only: none is used). Rooms are told
-//! apart by a random id.
+//! multicast datagram. Each browser uses its own ephemeral port for unicast ping replies
+//! because Windows would deliver them to only one listener on the shared discovery port.
 //!
 //! Anybody on the LAN can send beacons, and repeat a room's. So a room belongs to the address it
 //! was first heard from (its origin): only beacons from there update it, keep it listed or close
@@ -38,6 +38,8 @@ const REFRESH_INTERFACES: Duration = Duration::from_secs(5);
 /// How often a browser sends its list: at least, and at most.
 pub(crate) const LIST_EVERY: Duration = Duration::from_millis(900);
 const POLL: Duration = Duration::from_millis(100);
+const PING_EVERY: Duration = Duration::from_secs(5);
+const PING_BUDGET: Duration = Duration::from_millis(200);
 const LOOPBACK_BROADCAST: Ipv4Addr = Ipv4Addr::new(127, 255, 255, 255);
 /// Rooms a browser tracks at once.
 pub(crate) const MAX_ROOMS: usize = 64;
@@ -62,6 +64,8 @@ pub(crate) struct Beacon {
     pub members: u8,
     pub phase: String,
     pub build: String,
+    /// The beacon's source socket can answer a ping.
+    pub ping: bool,
     /// The room just closed.
     pub closing: bool,
 }
@@ -145,6 +149,8 @@ pub(crate) fn advertise(setup: AdvertiserSetup, first: Summary, summaries: Recei
     let Ok(socket) = sender_socket(setup.bind_ip) else {
         return;
     };
+    let mut echo = socket.try_clone().ok().map(UdpSocket::from).filter(|s| s.set_read_timeout(Some(POLL)).is_ok());
+    let mut packet = [0u8; 4096];
     let mut summary = first;
     let mut targets = targets(setup.bind_ip, &interfaces_for(setup.bind_ip));
     let mut targets_at = Instant::now();
@@ -159,19 +165,36 @@ pub(crate) fn advertise(setup: AdvertiserSetup, first: Summary, summaries: Recei
                 targets = self::targets(setup.bind_ip, &interfaces_for(setup.bind_ip));
                 targets_at = now;
             }
-            send(&socket, &targets, &beacon(&setup, &summary, false), setup.port);
+            send(&socket, &targets, &beacon(&setup, &summary, false, echo.is_some()), setup.port);
             next = now + ANNOUNCE_EVERY;
         }
-        match summaries.recv_timeout(next.saturating_duration_since(Instant::now()).min(POLL)) {
+        // Wait on the beacon socket between announcements so replies do not
+        // include the advertiser's polling interval in the measured RTT.
+        let wait = if echo.is_some() { Duration::ZERO } else { POLL };
+        match summaries.recv_timeout(wait) {
             Ok(changed) => {
                 summary = changed;
                 next = next.min(Instant::now() + SOON_AFTER_CHANGE);
             }
-            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Timeout) => {
+                if let Some(sock) = &echo {
+                    match sock.recv_from(&mut packet) {
+                        Ok((12, SocketAddr::V4(peer))) if packet.starts_with(b"NSR?") => {
+                            packet[3] = b'!';
+                            let _ = sock.send_to(&packet[..12], peer);
+                        }
+                        Err(e) if !wire::is_timeout(&e) && e.kind() != io::ErrorKind::ConnectionReset => {
+                            // Keep announcing even if this interface cannot receive replies.
+                            echo = None;
+                        }
+                        _ => {}
+                    }
+                }
+            }
             Err(RecvTimeoutError::Disconnected) => break,
         }
     }
-    send(&socket, &targets, &beacon(&setup, &summary, true), setup.port);
+    send(&socket, &targets, &beacon(&setup, &summary, true, false), setup.port);
 }
 
 fn sender_socket(bind_ip: Ipv4Addr) -> io::Result<Socket> {
@@ -183,7 +206,7 @@ fn sender_socket(bind_ip: Ipv4Addr) -> io::Result<Socket> {
     Ok(socket)
 }
 
-fn beacon(setup: &AdvertiserSetup, summary: &Summary, closing: bool) -> Vec<u8> {
+fn beacon(setup: &AdvertiserSetup, summary: &Summary, closing: bool, ping: bool) -> Vec<u8> {
     serde_json::to_vec(&Beacon {
         nsr: MARK.into(),
         protocol: PROTOCOL_VERSION,
@@ -196,6 +219,7 @@ fn beacon(setup: &AdvertiserSetup, summary: &Summary, closing: bool) -> Vec<u8> 
         members: summary.members,
         phase: phase_name(summary.phase).into(),
         build: setup.build.clone(),
+        ping,
         closing,
     })
     .unwrap_or_default()
@@ -290,6 +314,9 @@ fn join_group(socket: &UdpSocket, bind_ip: Ipv4Addr) {
 
 struct Heard {
     beacon: Beacon,
+    source_port: u16,
+    next_ping: Instant,
+    ping_ms: Option<u32>,
     /// Where the room was first heard from. Its beacons are public, so anybody can repeat them;
     /// only those from here update the room, keep it listed and close it.
     origin: Ipv4Addr,
@@ -309,7 +336,13 @@ struct Table {
 }
 
 impl Table {
+    #[cfg(test)]
     fn hear(&mut self, data: &[u8], from: Ipv4Addr, now: Instant) {
+        self.hear_from(data, SocketAddrV4::new(from, 0), now);
+    }
+
+    fn hear_from(&mut self, data: &[u8], source: SocketAddrV4, now: Instant) {
+        let from = *source.ip();
         let Ok(beacon) = serde_json::from_slice::<Beacon>(data) else {
             return;
         };
@@ -340,6 +373,9 @@ impl Table {
                 return;
             }
             if from == room.origin {
+                if !beacon.ping {
+                    room.ping_ms = None;
+                }
                 room.beacon = beacon;
                 room.last = now;
             } else if from.is_loopback() {
@@ -349,7 +385,56 @@ impl Table {
             return;
         }
         self.make_room_for(from, now);
-        self.rooms.insert(key, Heard { beacon, origin: from, last: now, via_loopback: None });
+        self.rooms.insert(key, Heard {
+            beacon, origin: from, last: now, via_loopback: None,
+            source_port: source.port(), next_ping: now, ping_ms: None,
+        });
+    }
+
+    /// One shared deadline for the whole batch. Only probe the original
+    /// sender of a compatible beacon, never a target provided in its JSON.
+    fn measure(&mut self, socket: &UdpSocket, build: &str, now: Instant) {
+        let mut pending = HashMap::new();
+        let mut packet = [0u8; 64];
+        packet[..4].copy_from_slice(b"NSR?");
+        for (key, room) in &mut self.rooms {
+            let b = &room.beacon;
+            if now < room.next_ping || !b.ping || b.protocol != PROTOCOL_VERSION || clean_build(&b.build) != build
+                || room.source_port == 0 || room.origin.is_unspecified() || room.origin.is_multicast() || room.origin.is_broadcast()
+            {
+                continue;
+            }
+            room.next_ping = now + PING_EVERY;
+            room.ping_ms = None;
+            let peer = SocketAddrV4::new(room.origin, room.source_port);
+            let token = util::random_u64().to_le_bytes();
+            packet[4..12].copy_from_slice(&token);
+            let sent = Instant::now();
+            if socket.send_to(&packet[..12], peer).is_ok() {
+                pending.insert(token, (key.clone(), peer, sent));
+            }
+        }
+        let deadline = now + PING_BUDGET;
+        while !pending.is_empty() {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() || socket.set_read_timeout(Some(remaining)).is_err() {
+                break;
+            }
+            match socket.recv_from(&mut packet) {
+                Ok((12, SocketAddr::V4(from))) if packet.starts_with(b"NSR!") => {
+                    let token: &[u8] = &packet[4..12];
+                    if let Some((key, peer, sent)) = pending.get(token) {
+                        if from == *peer {
+                            self.rooms.get_mut(key).unwrap().ping_ms = Some((sent.elapsed().as_millis() as u32).max(1));
+                            pending.remove(token);
+                        }
+                    }
+                }
+                Err(e) if e.kind() == io::ErrorKind::ConnectionReset => continue,
+                Err(_) => break,
+                _ => {}
+            }
+        }
     }
 
     /// A place for a new room from `from`: within the address's share, then within the table,
@@ -408,6 +493,7 @@ impl Table {
                     phase: parse_phase(&beacon.phase),
                     compatible: beacon.protocol == PROTOCOL_VERSION && room_build == build,
                     build: room_build,
+                    ping_ms: heard.ping_ms,
                     age_ms: u64::try_from(now.duration_since(heard.last).as_millis()).unwrap_or(u64::MAX),
                 }
             })
@@ -426,6 +512,7 @@ fn same_lobby(a: &Beacon, b: &Beacon) -> bool {
 
 fn browse(socket: UdpSocket, bind_ip: Ipv4Addr, build: String, out: Sender<Vec<RoomInfo>>, stop: Arc<AtomicBool>) {
     let mut table = Table::default();
+    let meter = UdpSocket::bind(SocketAddrV4::new(bind_ip, 0)).ok();
     let mut join_at = Instant::now();
     let mut list_at = Instant::now();
     let mut errors = 0u32;
@@ -438,7 +525,7 @@ fn browse(socket: UdpSocket, bind_ip: Ipv4Addr, build: String, out: Sender<Vec<R
         match socket.recv_from(&mut buf) {
             Ok((n, SocketAddr::V4(from))) => {
                 errors = 0;
-                table.hear(&buf[..n], *from.ip(), Instant::now());
+                table.hear_from(&buf[..n], from, Instant::now());
             }
             Ok(_) => {}
             Err(e) if wire::is_timeout(&e) => {}
@@ -455,7 +542,10 @@ fn browse(socket: UdpSocket, bind_ip: Ipv4Addr, build: String, out: Sender<Vec<R
         let now = Instant::now();
         if now >= list_at {
             table.prune(now);
-            if out.send(table.list(&build, now)).is_err() {
+            if let Some(socket) = &meter {
+                table.measure(socket, &build, now);
+            }
+            if out.send(table.list(&build, Instant::now())).is_err() {
                 break;
             }
             list_at = now + LIST_EVERY;
@@ -508,6 +598,7 @@ mod tests {
             members: 3,
             phase: "playing".into(),
             build: build.into(),
+            ping: false,
             closing,
         })
         .unwrap()

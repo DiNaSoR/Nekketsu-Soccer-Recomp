@@ -1,0 +1,19 @@
+{
+  "voice_id": "Mv8AjrYZCBkdsmDHNwcB",
+  "body": {
+    "text": "[angry] [shouts] 太陽よ、吠えろ！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "bXfXyNuRvy4UMXeRGc4N",
+    "history-item-id": "pMx3khc4M5GlcxBce5dw",
+    "x-trace-id": "91c19afc3eaf61e40c476b534085592a",
+    "character-cost": "12"
+  }
+}

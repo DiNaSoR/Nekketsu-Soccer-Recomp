@@ -1,0 +1,19 @@
+{
+  "voice_id": "Z7x6vTWwfdHCalSvpKNn",
+  "body": {
+    "text": "[shouts] にんぽう！ きつねび！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "jWdkDy1EFUMZyKWG5BB0",
+    "history-item-id": "OlNEVGoJ6ftlOoFzYdtD",
+    "x-trace-id": "c1b8f55d72b4d2877f0e12c268aa32f5",
+    "character-cost": "10"
+  }
+}

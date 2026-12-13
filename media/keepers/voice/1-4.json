@@ -1,0 +1,19 @@
+{
+  "voice_id": "4oeIbMTUt5QeJy4ZX1FC",
+  "body": {
+    "text": "[determined] [shouting] 巻き起これぇ！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "QSp9QpUbOe8dnYtzyK1z",
+    "history-item-id": "4Ak462dZVmZdon0zNwek",
+    "x-trace-id": "883eb59b9020f9fc068d580211fe873c",
+    "character-cost": "15"
+  }
+}

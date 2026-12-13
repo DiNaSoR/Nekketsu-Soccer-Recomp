@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "eleven_text_to_sound_v2",
+    "text": "Classic arcade game super move activation, very quick sharp bright metallic shing with a tight rising energy vacuum whoosh, dramatic upward pitch sweep, very clean dry game sound effect, no music or voices.",
+    "duration_seconds": 0.78,
+    "prompt_influence": 0.45,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "2b00177c7038f21ac23d44717cccbba9"
+  }
+}

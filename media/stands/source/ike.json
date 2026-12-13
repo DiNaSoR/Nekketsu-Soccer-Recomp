@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "A big group of Japanese soccer fans shouting in Japanese together, one synchronized powerful stadium shout “いけ！ いけ！ いけーっ！” (Ike! Ike! IKEEEE!) in unison. Clear words, spontaneous pitch-side recording of a home stand. Pure excitement. Short natural open-air stadium tail, no individual announcer or instruments.",
+    "duration_seconds": 4.2,
+    "prompt_influence": 0.65,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "6c1711a5a72abd85169a6599a6c527ce"
+  }
+}

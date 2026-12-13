@@ -1,0 +1,15 @@
+{
+  "voice_id": null,
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "Blazing Japanese sun dragon erupts from cracking turf, a huge ferocious dragon bellow rushing past like a scorching jet of fire and a crisp bass detonation. Punchy polished anime arcade game special effect, no speech, no music.",
+    "duration_seconds": 1.45,
+    "prompt_influence": 0.49,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "eebe1fb68efb9140af6e0b36a5fe34f1",
+    "character-cost": "18"
+  }
+}

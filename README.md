@@ -1,11 +1,39 @@
 # Nekketsu Soccer Recomp
 
-**Nekketsu Koukou Dodgeball-bu: Soccer-hen (Famicom, 1990) as a native Windows program.**
+**Nekketsu Koukou Dodgeball-bu: Soccer-hen (Famicom, 1990) for Windows and the web.**
 
-By **[AthbiStudio](https://athbistudio.pages.dev/)**
+**v0.14.1 · Desktop & web**
 
-The original drawings, animations, music, physics and timing, without the slowdown, the flicker and the disappearing
-characters of the old hardware. Widescreen and smooth motion are there for those who want them.
+Game recompilation by **[AthbiStudio](https://athbistudio.pages.dev/)**
+
+Launcher and lobby for desktop and web by **[Ters.co](https://ters.co/)**
+
+**[Play in your browser](https://nsr-7mq.pages.dev/)** · Choose your Japanese `.nes` file and play in the same tab.
+For a [private match with a friend](web/README.md#play-with-a-friend), both players use the web launcher.
+
+**Six stadium surfaces** share the same art in the lobby and in play. Keeper supers disturb the ground as they cross it. Look for burning turf, claw marks, lightning fractures, a foaming wave and curling ink. Ice reflects the guardian, sand kicks up dust and the net gives way on a goal. These effects leave the ball and the match rules unchanged.
+
+**Watch your footing.** Grass bends under a boot and springs back. Sand holds alternating cleat prints for about five seconds. A grounded ball cuts a fine track, and a landing scatters a fresh spray. Look for red dust on dirt, bouncing gravel on rocky ground, scuff marks on concrete and moving reflections on ice.
+
+**Listen for your team.** At kickoff, look for the Ters flag on the left and AthbiStudio on the right. As your team attacks, its supporters clap faster and shout いけ！いけ！シュート！ The camera cuts to the scoring team’s stand during the goal celebration. Its flags keep waving at full speed into the restart.
+
+**Weather on the pitch.** Wind carries petals over the grass, leaves across the dirt and sand across the dunes. Showers come and go on grass and rock. Rain splashes underfoot on concrete, and snow drifts over the ice. Weather changes the atmosphere while the original surface rules stay in effect.
+
+**Match scoreboard** shows both scores, the clock and a live radar below the pitch. The gold marker follows the ball. White outlines mark the controlled players. The clock turns red for the last ten seconds. During play, teammate calls take the place of the school badges. Widescreen views also show the two captains.
+
+**Counter a super shot** by pressing **Pass + Shoot** together just before the ball arrives. Release the stick for a bicycle kick against a high ball. For a lower ball, run toward it and press both buttons for a diving header. A clean contact sends the ball back at **1.5×** its incoming speed up to the game's speed cap. Both players and the clock hold during the 1.4-second cut-in. You can counter the return, too. A mistimed hit can still knock you down.
+
+Both moves summon your school's [guardian](media/counter/README.md). Look for the Sun Dragon, Jade Lion, Thunder Oni, Tidal Shark or Shadow Fox on the team selection screen. Every school has the same counter timing and power.
+
+Watch the keeper's shooting lane. The keeper super knocks down field players from either side. It dives back into the pitch before the goal and a successful save leaves the net intact.
+
+**Keeper supers** charge in 30 seconds on the match clock. Watch the GK bars below the team panels. When yours is ready, your keeper automatically returns an incoming super at close range. Only a fully charged opposing keeper can stop that return. A successful save spends the defending meter, gives the keeper possession and starts a 5-second cooldown before charging resumes. [See the five keepers and their special moves.](media/keepers/README.md)
+
+**ゴーーール！** Each goal brings up a 16:9 stadium animation and the updated score. Eight Japanese calls range from a huge sustained shout to a rapid triple call, each with its own stadium mix. Both players hear the same call. All eight play before one returns. Kickoff returns to your chosen view.
+
+At full time in a room, both players see the final score and the winning captain. The winner can press **Celebrate!** to lift the trophy again with fireworks. **Back to lobby** returns to the room for a rematch.
+
+The game keeps the original drawings, animations and music. You can play in widescreen with smooth motion and remove the slowdown, flicker and disappearing characters of the old hardware.
 
 ![A match in the original 4:3 picture](screenshots/original.png)
 
@@ -74,9 +102,9 @@ https://github.com/user-attachments/assets/456a6bba-7cdb-448a-8677-d0571c7ef0b5
 
 
 
-## Installation
+## Windows installation
 
-1. Download **Nekketsu-Soccer-Recomp-1.0.zip** from [Releases](../../releases).
+1. Download the Windows package from [Releases](../../releases) or [build it locally](BUILDING.md).
 2. Extract the whole zip file, for example to the desktop.
 3. Open **Nekketsu-Soccer-Recomp.exe**.
 4. Choose your copy of the game once: the unmodified Japanese version, as an `.nes` file ([which one exactly](#supported-game)).
@@ -108,6 +136,9 @@ All buttons can be changed in the settings.
 
 ## Online matches
 
+**Browser players** can [join a public host](web/README.md#find-a-player) in one click or [play by code](web/README.md#play-with-a-friend) without port forwarding.
+The instructions below cover the separate Windows multiplayer system.
+
 Two players, each with this program and their own copy of the game, can play each other over a network.
 
 1. One player opens **Online** and hosts a room. The room shows a short code and its addresses.
@@ -134,8 +165,8 @@ for both.
 
 **My file is refused.** It has to be exactly the [supported game](#supported-game), not its sequel. Translated, patched or otherwise changed files are not accepted.
 
-**Does my copy of the game leave my computer?** No. It is copied into the program's folder and used only there. In an online
-match, only the buttons pressed travel between the two computers: each player needs their own copy.
+**Does my copy of the game leave my computer?** No. The Windows launcher keeps a local copy in its folder.
+The web launcher reads the file into memory in your tab. Each player needs their own copy for online play.
 
 **Why is there a compiler inside?** The program is given away without any game code. Your computer makes that from your own copy.
 

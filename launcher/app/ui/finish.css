@@ -1,0 +1,192 @@
+/* One full-bleed stadium, composed in the middle 2:1 on very wide screens. */
+.final-stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  background: linear-gradient(0deg, #060928da, #080d33a6 25%, #12164140 78%, #030523bd),
+    var(--night) url("assets/img/stadium-night.webp") center / cover;
+}
+.final-scene {
+  position: relative;
+  width: min(100%, 209dvh);
+  height: 100%;
+  container-type: size;
+}
+.final-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0 -50vw;
+  background: linear-gradient(103deg, transparent 44%, #060a2dd9 49%, #060a2dba);
+}
+.final-light {
+  position: absolute;
+  pointer-events: none;
+  top: 44%;
+  left: 21%;
+  width: 105cqw;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: radial-gradient(circle, #fff7aa, #ffb318ba 16%, transparent 43%),
+    repeating-conic-gradient(#fff2b870 0deg 3deg, transparent 3deg 12deg, #ffdf8238 12deg 17deg, transparent 17deg 20deg),
+    radial-gradient(circle, var(--team-color) 20%, transparent 61%);
+  mask-image: radial-gradient(circle, black 15%, transparent 67%);
+}
+.final-portraits { position: absolute; inset: 0; pointer-events: none; }
+.final-captain {
+  position: absolute;
+  bottom: -4%;
+  left: 0;
+  height: 102%;
+  width: 44%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(.35cqw .45cqw #13122e) drop-shadow(0 0 1.4cqh #ffef94a6);
+}
+.final-cup {
+  position: absolute;
+  left: 30%;
+  bottom: 1%;
+  width: 18%;
+  max-width: 35cqh;
+  transform-origin: 50% 80%;
+}
+.final-cup img { display: block; width: 100%; filter: drop-shadow(0 1.5cqh 1cqh #0304168c); }
+.final-cup i {
+  position: absolute;
+  width: 23%;
+  aspect-ratio: 1;
+  background: #fff;
+  left: 15%;
+  top: 10%;
+  clip-path: polygon(50% 0, 57% 42%, 100% 50%, 57% 58%, 50% 100%, 43% 58%, 0 50%, 43% 42%);
+}
+.final-cup i + i { left: 58%; top: 30%; width: 16%; }
+.final-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.final-copy {
+  position: absolute;
+  inset: 4% 4% 4% 47%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: min(4cqh, 2.6cqw);
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 .45cqh .4cqh #02031a;
+}
+.final-time {
+  display: flex;
+  align-items: center;
+  gap: 1.1em;
+  font: 800 max(10px, min(2.8cqh, 2cqw))/1 var(--ui);
+  letter-spacing: .29em;
+  text-transform: uppercase;
+  color: #ffdf7b;
+}
+.final-time::before, .final-time::after { content: "★ ★ ★"; font-size: .78em; letter-spacing: .1em; }
+#final-heading {
+  --u: min(.97cqw, 1.8cqh);
+  margin: 0;
+  transform: skew(-7deg) rotate(-3deg);
+  filter: drop-shadow(0 .8cqh 0 #090821);
+}
+.final-honors { max-width: 100%; display: grid; gap: 1cqh; }
+.final-honors bdi {
+  font: italic 900 min(6.1cqw, 9.8cqh)/1.18 var(--ui);
+  text-shadow: 0 .6cqh #030825, 0 0 2cqh #192853;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0 .18em;
+}
+.final-honors bdi.long { font-size: min(3.9cqw, 7cqh); }
+.final-honors span {
+  justify-self: center;
+  text-transform: uppercase;
+  color: #ffe79b;
+  letter-spacing: .15em;
+  font: 800 max(10px, min(2.6cqh, 1.85cqw))/1.25 var(--ui);
+}
+.final-board {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  position: relative;
+  background: linear-gradient(102deg,#8c142e 0%,#321332 33%,#0b1031 45% 55%,#0d2553 67%,#154992);
+  border-block: max(1px, .38cqh) solid #ffd976;
+  box-shadow: 0 1cqh 0 #02051c66;
+  padding: 1.7cqh 1cqw;
+}
+.final-board::after {
+  position: absolute;
+  content: "";
+  width: 1.35cqw;
+  height: .52cqw;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  background: #c7cbea;
+}
+.final-side { display: flex; align-items: center; gap: .7cqw; min-width: 0; text-align: left; }
+.final-crest { width: 4.35cqw; height: 4.35cqw; object-fit: contain; }
+.final-label { flex: 1; min-width: 0; display: grid; gap: .4cqh; }
+.final-label bdi, .final-label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.final-label bdi { font: 800 min(1.8cqw, 3.55cqh)/1.25 var(--ui); }
+.final-label span { font: 600 min(1.34cqw, 2.7cqh)/1.25 var(--ui); color: #e2e6ff; }
+.final-side strong {
+  min-width: 4.6cqw;
+  text-align: center;
+  margin-right: 1.15cqw;
+  font: 900 min(4.9cqw, 9.2cqh)/1.1 var(--ui);
+  font-variant-numeric: tabular-nums;
+}
+.final-side.leading strong { color: var(--gold); }
+.final-side + .final-side { flex-direction: row-reverse; text-align: right; }
+.final-side + .final-side strong { margin-inline: 1.15cqw 0; }
+.final-actions { display: flex; gap: 1.2cqw; padding-top: 1cqh; }
+.final-actions .btn {
+  min-height: max(34px, 7.2cqh);
+  font-size: max(10px, min(1.55cqw, 2.7cqh));
+  letter-spacing: .04em;
+  padding-inline: 1.6cqw;
+  text-shadow: none;
+}
+.final-stage.is-draw :is(.final-honors,.final-cup,.final-light) { display: none; }
+.is-draw .final-scene::before { background: #070f36a1; }
+.is-draw .final-captain { width: 28%; bottom: -2%; left: -2%; }
+.is-draw .final-captain + .final-captain { left: auto; right: -2%; transform: scaleX(-1); }
+.is-draw .final-copy { inset-inline: 25%; }
+.is-draw #final-heading { --u: min(1.3cqw, 2cqh); }
+@media (max-height: 510px) {
+  .final-copy { gap: 3cqh; }
+  .final-label span { font-size: min(1.68cqw, 3cqh); }
+  .final-side strong { font-size: 4.55cqw; }
+  .final-actions .btn { border-width: 2px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .final-light { animation: burst 28s linear infinite; }
+  .final-portraits { animation: final-arrive .57s cubic-bezier(.2,.75,.29,1.1) both; }
+  #final-heading { animation: final-title .38s .23s cubic-bezier(.2,.9,.28,1.18) both; }
+  .final-honors, .final-board { animation: final-rise .33s .42s ease-out both; }
+  .final-board { animation-delay: .53s; }
+  .final-stage.lift .final-cup { animation: final-lift .92s cubic-bezier(.2,.7,.3,1) both; }
+  .final-stage.lift .final-cup i { animation: final-glint 2.45s .6s ease-in-out infinite both; }
+  .final-stage.lift .final-cup i + i { animation-delay: 1.5s; }
+}
+@keyframes final-arrive { from { translate: -14% 6%; opacity: 0; } }
+@keyframes final-title { from { scale: 1.45; opacity: 0; } }
+@keyframes final-rise { from { translate: 0 18%; opacity: 0; } }
+@keyframes final-lift {
+  0% { transform: translateY(120%) rotate(-12deg); }
+  54% { transform: translateY(-29%) rotate(6deg); }
+  82% { transform: translateY(1%) rotate(-3deg); }
+  100% { transform: translateY(0); }
+}
+@keyframes final-glint {
+  0%, 50%, 100% { scale: 0; rotate: 0deg; }
+  22% { scale: 1.18; rotate: 90deg; }
+  49% { scale: 0; rotate: 180deg; }
+}

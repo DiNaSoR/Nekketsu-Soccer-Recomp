@@ -1,0 +1,19 @@
+{
+  "voice_id": "D3L9PtKnIVJXdgK444Ey",
+  "body": {
+    "text": "[excited] [shouting] 怒れ、雷鬼！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "Nc763Pj1mSHkmvVvCQSX",
+    "history-item-id": "GGRKQT9RbbZo6PiwoZSB",
+    "x-trace-id": "0030231060cecbd64eebd84dc2b9a9f2",
+    "character-cost": "13"
+  }
+}

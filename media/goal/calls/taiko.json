@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "music_v2_5",
+    "prompt": "A three second celebratory stadium scoring sting in Japanese festival style. Immediate powerful taiko drum double strike, a rapid joyful rising plucked shamisen riff answered by bright brassy synth stabs in a major pentatonic scale, punchy unified final accent at two seconds then short ring out. 174 bpm. Contemporary sports arcade production, clean and crisp, instrumental only, no voices or chants.",
+    "force_instrumental": true,
+    "music_length_ms": 3000
+  },
+  "format": "auto",
+  "ids": {
+    "song-id": "Ec2ZiRExzr2bqtpgfqgo",
+    "x-trace-id": "a68582f5d2828aba9134eae51b3e5357"
+  }
+}

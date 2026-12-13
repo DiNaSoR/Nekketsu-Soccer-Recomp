@@ -1,0 +1,99 @@
+<dialog id="rotate-device" aria-labelledby="rotate-title" aria-describedby="rotate-help">
+  <div class="rotate-guide">
+    <svg viewBox="0 0 148 116" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round">
+      <g stroke="#7089bf" stroke-dasharray="6 5" stroke-width="3">
+        <rect x="51" y="6" width="46" height="104" rx="8"/>
+      </g>
+      <g stroke="var(--gold)" stroke-linecap="round">
+        <path d="M108 11q22 3 27 24m-13-6 14 8 5-15"/>
+        <path d="M40 105Q18 102 13 81m13 6-14-8-5 15"/>
+      </g>
+      <rect x="22" y="35" width="104" height="46" fill="#121947" rx="8"/>
+      <path d="M115 51v14" stroke-width="3" stroke-linecap="round"/>
+      <g stroke-width="2" stroke="#88c2ff">
+        <path d="M39 45h65v26H39zM71.5 45v26M39 51h8v14h-8m65 0h-8V51h8"/>
+        <circle cx="71.5" cy="58" r="7"/>
+      </g>
+    </svg>
+    <h1 id="rotate-title">Turn your device sideways</h1>
+    <p id="rotate-help">Enable auto-rotate or widen your window to play in landscape.</p>
+    <button class="btn" id="landscape-enter" type="button" hidden>Open in landscape</button>
+  </div>
+</dialog>
+<section class="overlay ov-modal" id="license-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="license-heading">
+  <div class="license-sheet">
+    <header><button type="button" class="btn btn--small btn--gold" id="license-close" data-default>Back</button>
+      <h2 id="license-heading">Licenses</h2></header>
+    <pre id="license-text" tabindex="0" aria-label="License text"></pre>
+  </div>
+</section>
+<dialog id="playfield" aria-label="Nekketsu Soccer">
+  <div id="game-view">
+    <div id="play-surface">
+      <div class="pitch-area">
+        <canvas id="game" tabindex="-1" aria-label="Game screen"></canvas>
+        <canvas id="instant" width="320" height="180" hidden aria-label="Instant replay"></canvas>
+        <span id="game-message" role="status"></span>
+      </div>
+      <div id="virtual-pad" role="group" aria-label="On-screen controller" hidden>
+        <div class="grip grip-left">
+          <div class="pad-stick" role="group" aria-label="Move with the analog stick">
+            <div class="stick-gate" aria-hidden="true">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <span class="stick-thumb"></span>
+            </div>
+          </div>
+          <button type="button" class="aux-key" data-key="select">Select</button>
+        </div>
+        <div class="grip grip-right">
+          <div class="face-zone">
+            <button type="button" class="action-key shoot" data-key="b" aria-label="Shoot">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1"/></svg>
+              Shoot
+            </button>
+            <button type="button" class="action-key pass" data-key="a" aria-label="Pass">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4L20 20M20 4L4 20"/></svg>
+              Pass
+            </button>
+            <button type="button" class="combo-key" data-key="both" aria-label="Press A and B together">A+B</button>
+          </div>
+          <button type="button" class="aux-key" data-key="start">Start</button>
+        </div>
+      </div>
+    </div>
+    <div class="gamebar">
+      <button id="end-training" hidden>Cancel search</button>
+      <button id="return-game">Ⅱ Pause</button>
+      <strong id="side"></strong>
+      <span id="instructions"></span>
+      <button id="toggle-pad" aria-controls="virtual-pad" aria-expanded="true" hidden>Hide pad</button>
+      <button id="game-volume">Mute</button>
+      <button id="expand">Full screen</button>
+    </div>
+    <div id="pause-screen" hidden>
+      <section class="pause-card" role="dialog" aria-modal="true" aria-labelledby="pause-title" aria-describedby="pause-info">
+        <div class="pause-head">
+          <span class="pause-symbol" aria-hidden="true"></span>
+          <div><h2 id="pause-title">Paused</h2><p id="pause-info" role="status"></p></div>
+        </div>
+        <div id="pause-actions">
+          <button id="resume-game">Resume</button>
+          <button id="game-zoom">Camera zoom <strong id="zoom-scale">70%</strong></button>
+          <button id="game-speed">Match speed <strong id="speed-value">125%</strong></button>
+          <button id="pause-reel" hidden>Watch highlight</button>
+          <button id="back-lobby">Return to lobby</button>
+          <button id="back-launcher">Save and exit to launcher</button>
+        </div>
+        <p id="pause-hint"></p>
+      </section>
+    </div>
+  </div>
+</dialog>
+<dialog id="reel" class="arena-panel" aria-label="Play of the Match">
+  <div class="reel-head"><strong id="reel-note">Play of the Match</strong><button class="btn btn--small" id="reel-close">Back</button></div>
+  <canvas id="reel-screen" width="960" height="540"></canvas>
+  <div class="reel-head"><select id="reel-select" aria-label="Highlight"></select>
+    <button class="btn btn--small" id="reel-play">Watch again</button><button class="btn btn--small btn--gold" id="reel-save">Make video</button>
+    <button class="btn btn--small" id="reel-share" hidden>Share</button>
+  </div>
+</dialog>

@@ -1,0 +1,18 @@
+{
+  "body": {
+    "text": "[shouting] くらえっ！！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.32,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "TcvCahEqzQ4nWpWeK9Fk",
+    "history-item-id": "WpbbEgYJfDQKC7nT11qj",
+    "x-trace-id": "9a4d7d196c94f5aa5fea26808c06aeb3"
+  },
+  "voice_id": "Mv8AjrYZCBkdsmDHNwcB"
+}

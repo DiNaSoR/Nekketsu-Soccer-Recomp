@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "Field-side recording of a Japanese soccer supporters section attacking the near goal. Excited, loud massed voices all shouting in fast natural native Japanese: 「いけ！いけ！ シュート！ シュート！」 (IKE! IKE! SHUUTO! SHUUTO!). Punchy syllables, frantic fast unison, each shout louder than the last, a sharp rising finish. Real outdoor stadium reverb. Only the crowd voices, no music, whistle or commentator.",
+    "duration_seconds": 4.25,
+    "prompt_influence": 0.65,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "7ff8b68265b5e237b0b6bb43ed2ab1c1"
+  }
+}

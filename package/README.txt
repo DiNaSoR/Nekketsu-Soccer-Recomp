@@ -1,8 +1,11 @@
-Nekketsu Soccer Recomp 1.0
-==========================
+Nekketsu Soccer Recomp @VERSION@
+============================
 
-The original game as a native Windows program. The drawings, animations, music, physics and timing are the original's;
-the slowdown, the flicker and the disappearing characters of the old hardware are gone.
+Game recompilation by AthbiStudio
+Desktop and web launcher and lobby by Ters.co
+
+The Windows edition keeps the original drawings, animations and music. You can remove the slowdown, flicker and
+disappearing characters of the old hardware.
 
 
 Install
@@ -19,6 +22,11 @@ Play
 ----
 Keyboard: arrows move, Z passes, X shoots, Enter starts and pauses, \ selects.
 Gamepad:  D-pad or left stick moves, A passes, X shoots, Start starts and pauses, Back selects.
+Counter a super shot by pressing Pass and Shoot together just before it arrives. Release the stick for a bicycle
+kick against a high shot, or run toward a lower shot for a diving header. A clean hit returns the ball at 1.5x
+its incoming speed, up to the game's speed limit. A mistimed hit can still knock you down.
+Each goal switches to a 16:9 animation with the updated score, a Japanese goal call and a short arcade fanfare.
+Your view returns at kickoff.
 Escape comes back to the launcher, and CONTINUE goes on where you left off. F11 switches full screen.
 The launcher itself also works with the keyboard or a gamepad: arrows or D-pad move, Enter or A chooses, Escape or B goes back.
 
@@ -37,6 +45,19 @@ Also: window or full screen, volume, keyboard and gamepad buttons for two player
 
 Online
 ------
+Choose ONLINE, then WORLD LEAGUE to play browser and Windows players in the same rooms.
+This mode runs inside the launcher using the cartridge installed on this PC. No forwarding is needed.
+Choose FIND MATCH for a friendly or RANKED for a monthly competition. Train vs AI while waiting.
+Under PROFILE, keep your private Account key to sign in on another device. Only ranked matches
+change your points. A disconnect can reconnect for about 20 seconds if you keep this window open.
+Leaving an active ranked game after the first shared checkpoint counts as a forfeit.
+
+Three completed passes or a perfect A+B counter charge the next forward shot. See SKILLS for each team.
+In World League, use Watch highlight during a pause or Play of the Match at full time to watch,
+record and download your best play. Select Windows launcher to return to local games.
+
+Local network and direct connections
+------------------------------------
 Two players, each with this program and their own copy of the game, can play each other over a network.
 1. One opens ONLINE and hosts a room. The room shows a short code and its addresses.
 2. On the same network the room appears in the other player's ONLINE list by itself; otherwise type its code or address.

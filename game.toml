@@ -39,3 +39,15 @@ id = "pace.wait"
 addr = 0xE4F3
 length = 8
 crc32 = 0x97F487CA
+
+[[mod_function_hook]]
+id = "match.counter"
+addr = 0xBA94
+length = 8
+crc32 = 0x6E73DD77
+
+[[mod_function_hook]]
+id = "match.keeper_contact"
+addr = 0xB93D
+length = 8
+crc32 = 0x524CD65F

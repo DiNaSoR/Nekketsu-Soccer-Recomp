@@ -1,0 +1,15 @@
+{
+  "voice_id": null,
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "Immense shark bursts out of water with a deep violent churning surge, high speed slashing wake, wide explosive splash, heavy jaws snap and bass impact. Punchy polished anime arcade game special effect, no speech, no music.",
+    "duration_seconds": 1.45,
+    "prompt_influence": 0.49,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "39afbe1af765e77cfabd83ab8a5f161e",
+    "character-cost": "18"
+  }
+}

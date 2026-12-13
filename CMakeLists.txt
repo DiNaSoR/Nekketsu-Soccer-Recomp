@@ -23,13 +23,17 @@ set(src "${CMAKE_CURRENT_LIST_DIR}/src")
 include("${nesrecomp}/runner/cyc/project.cmake")
 # The version in the diagnostics logs and in the identity online peers compare, to which NESRecomp adds the engine's own
 # SHA-256: this release's, not one taken from git.
-set(NESRECOMP_GAME_VERSION "1.0")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_LIST_DIR}/launcher/app/Cargo.toml" "${CMAKE_CURRENT_LIST_DIR}/tools/release.py")
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/tools/release.py"
+    OUTPUT_VARIABLE NESRECOMP_GAME_VERSION OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
 
 nesrecomp_add_cycle_game(nes_game ROM "${NESRECOMP_ROM}"
     GAME_CONFIG "${CMAKE_CURRENT_LIST_DIR}/game.toml" SEED_FILE "${CMAKE_CURRENT_LIST_DIR}/cycle_seeds.txt"
     RECOMPILER "${NESRECOMP_HOST_COMPILER}"
     HOST_EXTRAS "${src}/game.c" "${src}/picture.c" "${src}/pitch.c" "${src}/pace.c" "${src}/overlay.c" "${src}/online.c"
-        "${src}/match.c")
+        "${src}/match.c" "${src}/counter.c" "${src}/counter_scene.c" "${src}/goal.c" "${src}/hud.c" "${src}/surface.c"
+        "${src}/stands.c" "${src}/terraces.c" "${src}/weather.c")
 
 # The program holds no code of the game: the generated sources are left out, and only what is needed to find and
 # check the player's own cartridge and its compiled code is kept (tools/facts.py).
@@ -43,6 +47,25 @@ get_filename_component(generated "${first}" DIRECTORY)
 execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/tools/facts.py" "${generated}" "${facts}"
     COMMAND_ERROR_IS_FATAL ANY)
 set_property(TARGET nes_game PROPERTY SOURCES ${all} "${src}/native.c")
+file(GLOB goal_mixes CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/media/goal/mixes/*.wav")
+add_custom_command(OUTPUT "${facts}/goal_audio.inc"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/tools/goal_audio.py" "${facts}"
+    DEPENDS tools/goal_audio.py ${goal_mixes} VERBATIM)
+file(GLOB keeper_mixes CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/media/keepers/mix/*.wav")
+add_custom_command(OUTPUT "${facts}/counter_assets.inc"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/tools/counter_assets.py" "${facts}"
+    DEPENDS tools/counter_assets.py media/counter/sprites.bin media/counter/tiger.wav media/counter/falcon.wav ${keeper_mixes} VERBATIM)
+add_custom_command(OUTPUT "${facts}/hud_assets.inc"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/tools/hud_assets.py" "${facts}"
+    DEPENDS tools/hud_assets.py media/hud/teams.bin media/stands/flags.bin VERBATIM)
+add_custom_command(OUTPUT "${facts}/stadium_assets.inc"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/tools/stadium_assets.py" "${facts}"
+    DEPENDS tools/stadium_assets.py media/stadium/stadium.bin VERBATIM)
+file(GLOB stands_mixes CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/media/stands/mix/*.wav")
+add_custom_command(OUTPUT "${facts}/stands_audio.inc"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_LIST_DIR}/tools/stands_audio.py" "${facts}"
+    DEPENDS tools/stands_audio.py tools/counter_assets.py ${stands_mixes} VERBATIM)
+target_sources(nes_game PRIVATE "${facts}/goal_audio.inc" "${facts}/counter_assets.inc" "${facts}/hud_assets.inc" "${facts}/stadium_assets.inc" "${facts}/stands_audio.inc")
 target_include_directories(nes_game PRIVATE "${facts}" "${src}" "${nesrecomp}/runner/include" "${nesrecomp}/runner/src")
 target_link_options(nes_game PRIVATE /SUBSYSTEM:CONSOLE)
 target_sources(nes_game PRIVATE "${src}/utf8.manifest")

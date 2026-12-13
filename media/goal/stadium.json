@@ -1,0 +1,13 @@
+{
+  "voice_id": "",
+  "body": {
+    "model_id": "eleven_text_to_sound_v2",
+    "text": "A powerful football strike thumps into a taut goal net at the very start, then a huge packed soccer stadium erupts instantly with an ecstatic wave of crowd cheering and clapping. Bright spacious sports broadcast, huge emotional roar tapering off, no foreground individual voices, no announcer, no identifiable words, no music.",
+    "duration_seconds": 3.8,
+    "prompt_influence": 0.46,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "request_id": "",
+  "history_id": ""
+}

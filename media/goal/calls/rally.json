@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "music_v2_5",
+    "prompt": "A catchy fast instrumental Japanese 90s arcade sports theme in A major at 180 BPM. Tight clean electric guitar playing a glorious fast moving lead melody of ascending eighth notes, galloping pop punk bass, energetic driving drums, bright syncopated snare. Start playing the hook at full speed on beat one, continue with constantly changing notes and a full second phrase. Joyfully triumphant, exuberant, upbeat video game rock.",
+    "force_instrumental": true,
+    "music_length_ms": 6500
+  },
+  "format": "auto",
+  "ids": {
+    "song-id": "773FiPQJmD4xx0h2DMiT",
+    "x-trace-id": "d82dc4419636ae437bdeb61ffa3ab4ea"
+  }
+}

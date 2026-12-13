@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "Synchronized rhythmic group hand claps from a football crowd, three beats then a pause then repeat, excited supporters clapping in unison with a big stadium echo, isolated mass hand clap sounds only, no music, voices or whistle.",
+    "duration_seconds": 5.5,
+    "prompt_influence": 0.56,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "a31a14ae6a766db7e52dee27a7e07719"
+  }
+}

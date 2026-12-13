@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "An authentic terrace recording in Japan. Japanese soccer home fans in a group of fifty, masses of native Japanese voices in unison, clearly shouting the team name: 「シグマ！ シグマ！ シグマ！」 (SHI-GU-MA! SHI-GU-MA! SHI-GU-MA!). Loud enthusiastic syllables between rhythmic synchronized handclaps. A short clean final stadium echo. Group voices only, no announcer, whistle or music.",
+    "duration_seconds": 4.9,
+    "prompt_influence": 0.68,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "dfb871873a16c88bd1177371b637a91e"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "voice_id": "Mv8AjrYZCBkdsmDHNwcB",
+  "body": {
+    "text": "[shouts] 灼熱の一撃！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "MODKiQiRwAqzgTVS4teO",
+    "history-item-id": "caqKqa0BEtZnCovLK9HM",
+    "x-trace-id": "ad9103088bcbb5ee1c44e498889cc837",
+    "character-cost": "7"
+  }
+}

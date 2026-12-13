@@ -1,0 +1,19 @@
+{
+  "voice_id": "Z7x6vTWwfdHCalSvpKNn",
+  "body": {
+    "text": "[determined] [shouting] 闇を切り裂け！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "9U1b2AoSW9CZW902zGD9",
+    "history-item-id": "JRVdgsYq9DZEhtjRuO90",
+    "x-trace-id": "012f120f66a9f4dbe98ca46a83a89092",
+    "character-cost": "15"
+  }
+}

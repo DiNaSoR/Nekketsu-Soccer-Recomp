@@ -1,0 +1,33 @@
+name = "nsr-rooms"
+main = "rooms.mjs"
+compatibility_date = "2026-05-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+ORIGIN = "https://nsr-7mq.pages.dev"
+RANKED_BUILD = "613a3e60105e"
+
+[[durable_objects.bindings]]
+name = "LEAGUE"
+class_name = "League"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "DIRECTORY"
+class_name = "Directory"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Directory"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["League"]

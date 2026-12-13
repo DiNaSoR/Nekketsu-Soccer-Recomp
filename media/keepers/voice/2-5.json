@@ -1,0 +1,19 @@
+{
+  "voice_id": "D3L9PtKnIVJXdgK444Ey",
+  "body": {
+    "text": "[furious] [shouting] ぶち抜けぇっ！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.3,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "ZB9dI4Y16Ht3tH8cEql8",
+    "history-item-id": "8JtI4zrMDur5iJ2J1Yfo",
+    "x-trace-id": "fb702ac73b62997778599176b2267fb9",
+    "character-cost": "14"
+  }
+}

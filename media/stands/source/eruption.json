@@ -1,0 +1,13 @@
+{
+  "body": {
+    "model_id": "eleven_text_to_sound_v3",
+    "text": "Massive Japanese football stadium crowd EXPLODES the instant a winning goal goes in. Instant powerful wall of thousands of fans yelling in joy (WAAAAAA!), pitched-up screams on top of a deep chesty crowd roar, thunderous applause, then a second huge wave of euphoria rolling through the stadium with a long reverberant tail. Broadcast microphone at pitch side. Supporters only, no announcer, no music, no whistle, no instruments.",
+    "duration_seconds": 6.4,
+    "prompt_influence": 0.58,
+    "loop": false
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "x-trace-id": "40f406a4f22810669e29c3e2c2384fb3"
+  }
+}

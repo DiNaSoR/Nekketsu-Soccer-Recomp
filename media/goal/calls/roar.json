@@ -1,0 +1,18 @@
+{
+  "body": {
+    "text": "[excited] [shouting at the top of his lungs] ゴオオオオオオオオオオオオオーーーーーーーーーール！！！",
+    "model_id": "eleven_v4",
+    "language_code": "ja",
+    "voice_settings": {
+      "stability": 0.31,
+      "similarity_boost": 0.76
+    }
+  },
+  "format": "mp3_44100_128",
+  "ids": {
+    "request-id": "Mj4BfvCCyRGX4LUO7nnr",
+    "history-item-id": "u4DLCKlMVRmr6h4Hf9Iw",
+    "x-trace-id": "f1119788ea0eb64c33eefbbf657fe78e"
+  },
+  "voice_id": "Mv8AjrYZCBkdsmDHNwcB"
+}
