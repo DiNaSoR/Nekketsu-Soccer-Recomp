@@ -1,3 +1,4 @@
+import {defaultPlan,validPlan} from './plans.mjs';
 export {League} from './league.mjs';
 import { DurableObject } from 'cloudflare:workers';
 
@@ -24,6 +25,18 @@ export default {
     const url = new URL(request.url);
     const origin=request.headers.get('Origin');
     const allowed=origin===env.ORIGIN || origin==='http://tauri.localhost' || origin==='https://tauri.localhost';
+    if(url.pathname==='/account'){
+      if(!allowed)return new Response(null,{status:403});
+      const headers={'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Content-Type, Authorization',
+        'Access-Control-Allow-Methods':'POST','Access-Control-Max-Age':'3600','Cache-Control':'no-store',Vary:'Origin'};
+      if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
+      if(request.method!=='POST'||request.headers.get('Content-Type')?.split(';')[0]!=='application/json')
+        return new Response(null,{status:415,headers});
+      const length=Number(request.headers.get('content-length'));
+      if(!length || length>860000)return new Response(null,{status:413,headers});
+      return env.LEAGUE.getByName('world').fetch(request).then(r=>
+        new Response(r.body,{status:r.status,headers:{...headers,'Content-Type':'application/json'}}));
+    }
     if (url.pathname==='/ai' && request.method==='GET' && allowed)
       return Response.json(rivals.map(({id,name,level,team,tagline})=>({id,name,level,team,tagline})),
         {headers:{'Access-Control-Allow-Origin':origin,'Cache-Control':'no-store'}});
@@ -187,12 +200,13 @@ export class Room extends DurableObject {
           this.init(plan.room);
           Object.assign(this.room,{listed:false,build:m.build,duel:true,ranked:plan.ranked,
             roomName:plan.ranked?'Ranked match':'Quick match'});
-          Object.assign(this.room.rules,{mode:'rollback',inputDelay:1,homeTeam:plan.seats[0].team,
+          Object.assign(this.room.rules,{mode:'rollback',inputDelay:1,homePlan:plan.seats[0].plan,awayPlan:plan.seats[1].plan,homeTeam:plan.seats[0].team,
             awayTeam:plan.seats[1].team,ground:crypto.getRandomValues(new Uint8Array(1))[0]%6});
         }
         const p=this.player(ws,m.slot+1);
         this.enableStream(p);
         p.measures=true;
+        p.account=seat.id;
         p.member={id:p.id,name:seat.name,avatar:seat.avatar,rating:seat.rating,isHost:!m.slot,
           seat:m.slot?'away':'home',ready:true,pingMs:null};
         this.snapshot();
@@ -207,7 +221,7 @@ export class Room extends DurableObject {
     this.session=crypto.randomUUID();
     this.advertised=null;
     this.room={roomCode:code.slice(0,4)+'-'+code.slice(4),hostId:1,matchesPlayed:0,chat:[],
-      rules:{mode:'delay',inputDelay:6,speed:125,removeSlowdown:true,homeTeam:0,awayTeam:1,ground:0},phase:'lobby',countdown:null};
+      rules:{mode:'delay',inputDelay:6,speed:125,removeSlowdown:true,homeTeam:0,awayTeam:1,homePlan:defaultPlan,awayPlan:defaultPlan,ground:0},phase:'lobby',countdown:null};
     this.watch=setInterval(()=>{
       const now=Date.now();
       for(const p of this.players.values()){
@@ -243,6 +257,19 @@ export class Room extends DurableObject {
           while(p.out.length && p.out[0]._n<=m._ack)p.out.shift();
         }
         if(m.type==='bye')return this.drop(p,'Player left.');
+        if(!p.member && m.type==='hello'){
+          if(!m.pass)return this.drop(p,'Sign in to play online.');
+          if(p.signing)throw Error();
+          p.signing=true;
+          this.ctx.waitUntil(this.env.LEAGUE.getByName('world').roomPass(m.pass).then(id=>{
+            if(!id || this.players.get(3-p.id)?.account===id)throw Error();
+            if(this.players.get(p.id)!==p||ws.readyState!==1)return;
+            p.account=id;p.signing=false;
+            this.message(p,m);
+          }).catch(()=>this.drop(p,'Sign in again.')));
+          return;
+        }
+        if(p.signing)throw Error();
         this.message(p,m);
       }catch{this.drop(p,'Invalid room message.');}
     });
@@ -365,6 +392,7 @@ export class Room extends DurableObject {
     const r=this.room;
     r.ai={...profile,seat,hosted:r.hostId===2};
     r.rules[seat+'Team']=profile.team;
+    r.rules[seat+'Plan']=defaultPlan;
     this.unready();
     this.say(profile.hello);
   }
@@ -472,6 +500,7 @@ export class Room extends DurableObject {
       if (m.recover && !r.ai?.hosted)this.enableStream(p);
       p.measures=m.measurePing===true;
       r.rules[seat+'Team']=m.team;
+      r.rules[seat+'Plan']=validPlan(m.plan)?m.plan:defaultPlan;
       this.unready();
       this.snapshot();
       return this.probe(p);
@@ -491,7 +520,21 @@ export class Room extends DurableObject {
     if (r.phase==='playing') {
       if (m.epoch!==this.epoch) return;
       if (m.type==='stop' && r.ranked) return this.result(p,other,m);
-      if (m.type==='stop') return this.end(m.full?'Full time':'A player ended the match.');
+      if(m.type==='stop'){
+        const {score,stats}=m;
+        if(m.full && Array.isArray(score) && score.length===2 && score.every(n=>range(n,99)) &&
+          Array.isArray(stats) && stats.length===2 && stats.every(s=>Array.isArray(s)&&s.length===3&&s.every(n=>range(n,255)))){
+          const seats=[null,null];
+          for(const peer of this.players.values())if(peer.account && peer.member?.seat!=='bench')
+            seats[peer.member.seat==='home'?0:1]=peer.account;
+          if(seats.some(Boolean)){
+            const mode=r.ai?'AI':r.duel?'Quick':'Friendly';
+            this.ctx.waitUntil(this.env.LEAGUE.getByName('world').casual(this.session+'-'+this.epoch,mode,seats,
+              [r.rules.homeTeam,r.rules.awayTeam],score,stats));
+          }
+        }
+        return this.end(m.full?'Full time':'A player ended the match.');
+      }
       if (r.ai) return; // The single human pauses the local match directly.
       if (m.type==='pause' && !this.pause) {
         // Both peers have already received at most this many frames. Finish
@@ -549,8 +592,14 @@ export class Room extends DurableObject {
         }
       }
     } else if (m.type==='lobby_team' && p.member.seat!=='bench' && range(m.team,4)) {
-      r.rules[p.member.seat+'Team']=m.team;
-      this.unready();
+      const seat=p.member.seat;
+      if(m.plan!==undefined && !validPlan(m.plan))return this.snapshot();
+      const plan=m.plan??(r.rules[seat+'Team']===m.team?r.rules[seat+'Plan']:defaultPlan);
+      if(r.rules[seat+'Team']!==m.team || r.rules[seat+'Plan']!==plan){
+        r.rules[seat+'Team']=m.team;
+        r.rules[seat+'Plan']=plan;
+        this.unready();
+      }
     } else if (m.type==='lobby_ready' && p.member.seat!=='bench') {
       p.member.ready=m.ready===true;
     } else if (m.type==='lobby_rules' && host) {
@@ -578,7 +627,10 @@ export class Room extends DurableObject {
         },1100);
       }
     } else if (!r.ai && m.type==='lobby_seat' && ['home','away','bench'].includes(m.seat)) {
-      if (m.seat==='bench' || other?.member?.seat!==m.seat) p.member.seat=m.seat;
+      if (m.seat==='bench' || other?.member?.seat!==m.seat) {
+        if(m.seat!==p.member.seat && p.member.seat!=='bench')r.rules[p.member.seat+'Plan']=defaultPlan;
+        p.member.seat=m.seat;
+      }
       this.unready();
     } else if (m.type==='lobby_kick' && host && other && m.member===2) {
       return this.drop(other,'The host removed you from the room.');

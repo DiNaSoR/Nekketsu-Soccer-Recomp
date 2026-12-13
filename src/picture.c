@@ -260,7 +260,7 @@ static void glide(const Owner *o, int *dx, int *dy)
 
 /* `out` is the pitch at the game's places; moves it to where the view is now. The game
  * scrolls a frame or two before it redraws everybody: the men's places say when a step begins. */
-static void glide_view(uint32_t *out)
+static void glide_view(uint32_t *out, bool strip)
 {
     static Place at[14][PARTS];
     static Step now;
@@ -271,7 +271,6 @@ static void glide_view(uint32_t *out)
         const Owner *o = &s_shown[i];
         if (o->obj < 14) at[o->obj][part(o)] = (Place){ o->x, o->line, 1 };
     }
-    memcpy(now.pic, out, sizeof now.pic);
     bool step = memcmp(at, s_step[s_now].at, sizeof at) != 0;
     if (step) {
         s_now ^= 1;
@@ -283,7 +282,7 @@ static void glide_view(uint32_t *out)
     if (step || (b->x == now.x && b->y == now.y)) {
         b->x = now.x;
         b->y = now.y;
-        memcpy(b->pic, now.pic, sizeof b->pic);
+        memcpy(b->pic, out, sizeof b->pic);
     }
     if (far_off(b->x - a->x) || far_off(b->y - a->y) || far_off(now.x - b->x) || far_off(now.y - b->y)) s_age = s_stride;
     if (s_age >= s_stride) return;
@@ -291,7 +290,8 @@ static void glide_view(uint32_t *out)
     s_my = (a->y - b->y) * (s_stride - 1 - s_age) / s_stride;
     s_dx = s_mx + b->x - now.x;
     s_dy = s_my + b->y - now.y;
-    if (!s_dx && !s_dy) return;
+    if (strip || (!s_dx && !s_dy)) return;
+    memcpy(now.pic, out, sizeof now.pic);
     const Step *from[3] = { &now, b, a };
     for (int r = 0; r < PITCH_LINES; r++)
         for (int c = 8; c < 256; c++)                       /* the console keeps the first eight columns */
@@ -422,7 +422,7 @@ static const uint8_t *own_tile(const Owner *o, uint8_t tile)
  * first 8 slots in index order whose rows cover it (all of them with --sprites all); the lowest slot
  * with an opaque pixel owns it; it shows unless its behind bit is set over an opaque background
  * pixel; columns 0-7 only when $2001 bit 2 was set on that line. */
-static void draw_sprites(uint32_t *out)
+static void draw_sprites(uint32_t *out, int first)
 {
     const uint8_t *oam = cyc_render_oam(), *bgop = cyc_frame_bg_opaque();
     const int most = s_all_sprites ? 64 : 8;
@@ -435,7 +435,7 @@ static void draw_sprites(uint32_t *out)
         left[s] = oam[4 * s + 3] + dx;
     }
     const int vx = s_dx, vy = s_dy;
-    for (int y = 0; y < 240; y++) {
+    for (int y = first; y < 240; y++) {
         uint8_t mask = cyc_render_line_mask(y);
         /* Sprites show only where enabled, and were chosen during the line
          * before: with rendering off there, line y has none. */
@@ -917,7 +917,7 @@ static void draw_ball_arrow(uint32_t *out, int width, int height, int bx, int by
 }
 
 static bool steady_frame(void);
-static int  picture(uint32_t *out);
+static int  picture(uint32_t *out, bool strip);
 
 /* A fast shot can outrun the cartridge scroll, especially at 1x. Ease the
  * projected view just far enough to see the back of the net. Keep the normal
@@ -936,9 +936,8 @@ static bool frame_goal(int *cx,int *cy,int w,int h)
     return true;
 }
 
-static int personal_camera(uint32_t *out, int width, int x0, const uint32_t *native)
+static bool track_personal_camera(int width)
 {
-    static uint32_t mid[256 * 240];
     int slot = camera_slot();
     if (slot < 0 || !steady_frame() || !match_sprites() || !pitch_screen(0, 0, NULL, NULL) || !s_shown_valid || !figure_ready())
         return 0;
@@ -995,30 +994,52 @@ static int personal_camera(uint32_t *out, int width, int x0, const uint32_t *nat
     s_cam_frame = f;
     s_cam_width = width;
     s_cam_phase = phase;
+    return true;
+}
 
+/* When the entire sprite band will be replaced by world art, only the
+ * lower (orders and clock) lines of the native composition survive. */
+static bool strip_only(void)
+{
+    for (int y=0; y<SPRITE_LINES; ++y) if (!pitch_line(y)) return false;
+    return true;
+}
+
+static int personal_camera(uint32_t *out, int width, int x0, const uint32_t *native)
+{
+    static uint32_t mid[256 * 240];
+    if (!track_personal_camera(width)) return 0;
+    bool has_ball = s_all.man[12].o.kind == 2 && s_all.man[12].o.frame != 0x7F;
     int cx = (int)(s_cam_x + 0.5f), cy = (int)(s_cam_y + 0.5f);
     bool scored=frame_goal(&cx,&cy,width,PITCH_LINES);
     if (!pitch_render(out, width, cx, cy)) return 0;
 
-    if (!picture(mid)) memcpy(mid, native, sizeof mid);
+    if (!picture(mid,strip_only())) memcpy(mid, native, sizeof mid);
     for (int y = 0; y < 240; y++) {
         if (pitch_line(y)) continue;
         if (width == 256) memcpy(out + y * 256, mid + y * 256, 256 * 4);
         else if (y < 230) memcpy(out + y * width + x0 + 8, mid + y * 256 + 8, 248 * 4);
     }
     draw_all_at(out, width, SPRITE_LINES, cx, cy);
-    if (!scored && has_ball) draw_ball_arrow(out, width, PITCH_LINES, ball_x - cx, ball_y - ball_z - cy);
+    if (!scored && has_ball) {
+        int x,y,z;
+        object_world(12,&x,&y,&z);
+        draw_ball_arrow(out, width, PITCH_LINES, x - cx, y - z - cy);
+    }
     return 1;
 }
 
-/* After the regular compositor has picked its camera, draw a larger rectangle of
- * the ground around that same centre. Menus and non-pitch scenes stay native. */
-bool nsr_pitch_view(uint32_t *out, int width, int height)
+/* The zoomed camera replaces the whole field. Advance the same camera
+ * and motion history, but generate the stadium only once. The HUD reads
+ * the original 256-wide orders strip. Menus still use cyc_render_present. */
+const uint32_t *nsr_pitch_view(uint32_t *out, int width, int height, int view_width)
 {
     int sx, sy;
     if (!s_shown_valid || !match_sprites() || !steady_frame() || !pitch_line(0) ||
-        !pitch_screen(0, PITCH_H, &sx, &sy) || !figure_ready() || height > PITCH_H) return false;
-    bool own = nsr_camera_own() && s_cam_init && s_cam_frame == nsr_frame();
+        !pitch_screen(0, PITCH_H, &sx, &sy) || !figure_ready() || height > PITCH_H) return NULL;
+    static uint32_t orders[256*240];
+    bool own = track_personal_camera(view_width);
+    const uint32_t *strip = picture(orders,true) ? orders : cyc_frame_argb();
     int cx = (own ? (int)(s_cam_x + 0.5f) + s_cam_width / 2 : 128 - sx - s_dx) - width / 2;
     int cy = (own ? (int)(s_cam_y + 0.5f) : -sy - s_dy) + PITCH_LINES / 2 - height / 2;
     /* Spend a little of the expanded camera's spare margin on the far
@@ -1038,14 +1059,14 @@ bool nsr_pitch_view(uint32_t *out, int width, int height)
     if (cy < 0) cy = 0;
     if (cy > PITCH_H - height) cy = PITCH_H - height;
     bool scored=frame_goal(&cx,&cy,width,height);
-    if (!pitch_area(out, width, height, cx, cy)) return false;
+    if (!pitch_area(out, width, height, cx, cy)) return NULL;
     draw_all_at(out, width, height, cx, cy);
     if (!scored && own && s_all.man[12].o.kind == 2 && s_all.man[12].o.frame != 0x7F) {
         int x, y, z;
         object_world(12, &x, &y, &z);
         draw_ball_arrow(out, width, height, x - cx, y - z - cy);
     }
-    return true;
+    return strip;
 }
 
 /* ---- compositor ------------------------------------------------------------------- */
@@ -1082,13 +1103,17 @@ static void edges(uint32_t *out)
         if (y < 8 || y >= SPRITE_LINES - 8) memcpy(out + y * 256 + 8, all + y * 256 + 8, 248 * 4);
 }
 
-static int picture(uint32_t *out)
+static int picture(uint32_t *out, bool strip)
 {
     if (!steady_frame()) return 0;
     if (!unpaired() && !s_all_sprites && !s_smooth && !ball_away()) return 0;
     if (!cyc_render_background(out)) return 0;
     if (s_wide) top(out);
-    glide_view(out);
+    glide_view(out,strip);
+    if (strip) {
+        draw_sprites(out,SPRITE_LINES);
+        return 1;
+    }
     pitch_shift(s_dx, s_dy);
     if (s_all_sprites && match_sprites())
         for (int i = 0; i < s_lost.n; i++) {
@@ -1096,7 +1121,7 @@ static int picture(uint32_t *out)
             art_fielder(out, m->obj >= 6, m->row, m->frame, m->right, m->x + s_mx, m->y + s_my);
         }
     if (s_all_sprites && match_sprites() && pitch_screen(0, 0, NULL, NULL)) edges(out);
-    draw_sprites(out);
+    draw_sprites(out,0);
     pitch_shift(0, 0);
     return 1;
 }
@@ -1112,7 +1137,7 @@ static int wide(uint32_t *out, int width, int x0, const uint32_t *native)
     if (!match_sprites() || !pitch_screen(0, 0, &cam, NULL)) return 0;
     const int pitch = PITCH_W;
     s_wide = true;
-    int ok = picture(mid);
+    int ok = picture(mid,false);
     s_wide = false;
     if (!ok) memcpy(mid, native, sizeof mid);
     int left = -cam - x0;
@@ -1164,7 +1189,7 @@ static int compose(uint32_t *out, int width, int height, int native_x0, const ui
     if (s_shown_valid && match_sprites() && pitch_line(0) && steady_frame() &&
         pitch_screen(0,PITCH_H,&sx,&sy) && figure_ready()) {
         static uint32_t mid[256*240];
-        if (!picture(mid)) memcpy(mid,native,sizeof mid);
+        if (!picture(mid,strip_only())) memcpy(mid,native,sizeof mid);
         int left=-sx-native_x0;
         if (width>256) left=left<0?0:left>PITCH_W-width?PITCH_W-width:left;
         int cx=left-s_dx, cy=-sy-s_dy;
@@ -1178,7 +1203,7 @@ static int compose(uint32_t *out, int width, int height, int native_x0, const ui
             return 1;
         }
     }
-    int drawn = width > 256 ? wide(out, width, native_x0, native) : picture(out);
+    int drawn = width > 256 ? wide(out, width, native_x0, native) : picture(out,false);
     if (nsr_cut.kind && pitch_screen(0, PITCH_H, &sx, &sy)) {
         if (!drawn && width == 256) { memcpy(out, native, 256*240*sizeof *out); drawn = 1; }
         int left = -sx - native_x0;

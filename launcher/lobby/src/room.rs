@@ -313,7 +313,8 @@ impl Room {
             ClientMsg::Pong { n } => self.pong(idx, n),
             ClientMsg::Seat { seat } => self.set_seat(idx, seat),
             ClientMsg::Ready { ready } => self.set_ready(idx, ready),
-            ClientMsg::Team { team } => self.set_team(idx, team),
+            ClientMsg::Team { team } => self.set_team(idx, team, None),
+            ClientMsg::Lineup { team, plan } => self.set_team(idx, team, Some(plan)),
             ClientMsg::Chat { text } => self.chat(idx, &text),
             ClientMsg::MatchOver { outcome } => self.match_over(idx, &outcome),
             ClientMsg::Game { session_id, data } => self.relay_game(idx, session_id, data),
@@ -505,26 +506,31 @@ impl Room {
     }
 
     /// The host's rules, between matches only.
-    fn set_rules(&mut self, idx: usize, rules: Rules) {
+    fn set_rules(&mut self, idx: usize, mut rules: Rules) {
         if self.phase != Phase::Lobby {
             return;
         }
         let who = self.members[idx].member.name.clone();
+        // A host's settings update can have an older snapshot than the other player's lineup.
+        rules.home_plan = self.rules.home_plan;
+        rules.away_plan = self.rules.away_plan;
         self.change_rules(clamp_rules(rules), &who);
     }
 
     /// A seated player's own team, between matches only.
-    fn set_team(&mut self, idx: usize, team: u8) {
-        if self.phase != Phase::Lobby || team >= TEAM_COUNT {
+    fn set_team(&mut self, idx: usize, team: u8, plan: Option<u32>) {
+        if self.phase != Phase::Lobby || team >= TEAM_COUNT || plan.is_some_and(|p| !crate::valid_plan(p)) {
             return;
         }
         let m = &self.members[idx].member;
         let mut rules = self.rules.clone();
-        match m.seat {
-            Seat::Home => rules.home_team = team,
-            Seat::Away => rules.away_team = team,
+        let (school, sheet) = match m.seat {
+            Seat::Home => (&mut rules.home_team, &mut rules.home_plan),
+            Seat::Away => (&mut rules.away_team, &mut rules.away_plan),
             Seat::Bench => return,
-        }
+        };
+        *sheet = plan.unwrap_or(if team == *school { *sheet } else { crate::DEFAULT_PLAN });
+        *school = team;
         let who = m.name.clone();
         self.change_rules(rules, &who);
     }
@@ -548,7 +554,11 @@ impl Room {
         if old.ground != rules.ground {
             self.system(format!("{who} picked pitch {}.", rules.ground + 1));
         }
-        if (old.home_team, old.away_team, old.ground) != (rules.home_team, rules.away_team, rules.ground) {
+        let plans_changed = (old.home_plan, old.away_plan) != (rules.home_plan, rules.away_plan);
+        if plans_changed {
+            self.system(format!("{who} changed the game plan."));
+        }
+        if plans_changed || (old.home_team, old.away_team, old.ground) != (rules.home_team, rules.away_team, rules.ground) {
             for o in &mut self.members {
                 if o.member.seat != Seat::Bench {
                     o.member.ready = false;
@@ -867,6 +877,8 @@ pub(crate) fn clamp_rules(mut rules: Rules) -> Rules {
     rules.home_team = rules.home_team.min(TEAM_COUNT - 1);
     rules.away_team = rules.away_team.min(TEAM_COUNT - 1);
     rules.ground = rules.ground.min(GROUND_COUNT - 1);
+    if !crate::valid_plan(rules.home_plan) { rules.home_plan = crate::DEFAULT_PLAN; }
+    if !crate::valid_plan(rules.away_plan) { rules.away_plan = crate::DEFAULT_PLAN; }
     rules
 }
 
@@ -1152,6 +1164,20 @@ mod tests {
     }
 
     #[test]
+    fn lineup_is_seat_owned_and_resets_ready() {
+        let mut h = Harness::new();
+        h.two_ready_players();
+        h.msg(2, ClientMsg::Lineup { team: 1, plan: 12_345_600 });
+        let r = h.snapshot(1);
+        assert_eq!((r.rules.home_plan, r.rules.away_plan), (crate::DEFAULT_PLAN, 12_345_600));
+        assert!(!member(&r, "Ryu").ready && !member(&r, "Chun").ready);
+        h.msg(1, ClientMsg::Lineup { team: 0, plan: 12_345_603 });
+        h.msg(2, ClientMsg::Lineup { team: 1, plan: 11_345_600 });
+        h.msg(HOST, ClientMsg::Rules { rules: Rules::default() });
+        assert_eq!(h.snapshot(2).rules, r.rules);
+    }
+
+    #[test]
     fn the_players_pick_their_teams_and_the_host_the_pitch() {
         let mut h = Harness::new();
         h.two_ready_players();
@@ -1221,7 +1247,8 @@ mod tests {
         let json = serde_json::to_value(Rules::default()).unwrap();
         assert_eq!(
             json,
-            serde_json::json!({"mode": "rollback", "inputDelay": 2, "removeSlowdown": true, "homeTeam": 0, "awayTeam": 1, "ground": 0})
+            serde_json::json!({"mode": "rollback", "inputDelay": 2, "removeSlowdown": true, "homeTeam": 0, "awayTeam": 1, "ground": 0,
+                "homePlan": crate::DEFAULT_PLAN, "awayPlan": crate::DEFAULT_PLAN})
         );
         // Without the match, the default one.
         let older: Rules = serde_json::from_str(r#"{"mode": "delay", "inputDelay": 3, "removeSlowdown": false}"#).unwrap();

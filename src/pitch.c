@@ -296,7 +296,7 @@ static void stones(uint8_t *plain, const uint8_t *rom)
     free(rocks);
 }
 
-static bool ground(void)
+bool nsr_prepare_pitch(void)
 {
     const uint8_t *rom = art_rom();
     int g = nsr_peek(0x0507);
@@ -369,7 +369,7 @@ static void lights(uint32_t *out,int width,int height,int cx,int cy)
 
 bool pitch_ground(uint32_t *out)
 {
-    if (!ground()) return false;
+    if (!nsr_prepare_pitch()) return false;
     for (int y=0;y<240;y++) {
         if (!pitch_line(y)) continue;
         int wy=cyc_render_line_scroll_y(y)-s_shift_y, wx=line_x(y)-s_shift_x;
@@ -382,7 +382,7 @@ bool pitch_ground(uint32_t *out)
 
 static bool render(uint32_t *out, int width, int height, int cam_x, int cam_y, bool mask)
 {
-    if (!ground()) return false;
+    if (!nsr_prepare_pitch()) return false;
     const int first=min_i(width,max_i(0,-cam_x)), end=max_i(0,min_i(width,W-cam_x));
     for(int y=0;y<height;y++) {
         if (mask && !pitch_line(y)) continue;

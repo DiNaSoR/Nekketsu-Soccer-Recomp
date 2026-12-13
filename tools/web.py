@@ -69,14 +69,15 @@ def package(rooms):
                 child.unlink()
     OUT.mkdir(exist_ok=True)
     for name in ("app.js", "assets.js", "audio.js", "errtrap.js", "finish.css", "finish.js", "keys.js", "match.js",
-                 "pixel.js", "sound.js", "stadium.js", "style.css"):
+                 "pixel.js", "sound.js", "stadium.js", "style.css", "squad.js", "tactics.js", "tactics.css"):
         shutil.copyfile(UI / name, OUT / name)
+    movie = UI / "assets/video/kunio-opening.mp4"
     for f in (UI / "assets").rglob("*"):
-        if f.is_file() and (f.suffix in (".webp", ".json", ".ogg") or f.name == "athbistudio.png"):
+        if f.is_file() and (f.suffix in (".webp", ".json", ".ogg") or f.name == "athbistudio.png" or f == movie):
             dest = OUT / f.relative_to(UI)
             dest.parent.mkdir(exist_ok=True, parents=True)
             shutil.copyfile(f, dest)
-    for name in ("arena.css","arena.mjs","replay.mjs","web.css","controller.css","web.mjs","play.mjs","engine.mjs","net.mjs","rival.mjs","pads.mjs","controller.mjs","display.mjs","cartridge.mjs"):
+    for name in ("account.css","account.mjs","cloud.mjs","arena.css","arena.mjs","replay.mjs","web.css","controller.css","web.mjs","play.mjs","engine.mjs","net.mjs","rival.mjs","pads.mjs","controller.mjs","display.mjs","cartridge.mjs"):
         shutil.copyfile(WEB / name, OUT / name)
     shutil.copyfile(BUILD / "game.wasm", OUT / "game.wasm")
     shutil.copyfile(ROOT / "src/ball.ico", OUT / "favicon.ico")
@@ -87,7 +88,7 @@ def package(rooms):
     tag = '<script src="app.js" defer></script>'
     assert html.count(tag)==1
     html = html.replace(tag, '<link rel="stylesheet" href="web.css">\n  <link rel="stylesheet" href="controller.css">\n  <script type="module" src="web.mjs"></script>')
-    html = html.replace('</head>', '<link rel="stylesheet" href="arena.css">\n</head>')
+    html = html.replace('</head>', '<link rel="stylesheet" href="arena.css">\n  <link rel="stylesheet" href="account.css">\n</head>')
     html = html.replace('</body>', (WEB / 'play.html').read_text('utf8') + '\n</body>')
     html = html.replace('<div class="ctl-top">', '<div class="ctl-top"><button class="btn btn--small" id="pad-menu" aria-pressed="false">Pad menus off</button>')
     (OUT / "index.html").write_text(html,encoding="utf8")
@@ -108,6 +109,11 @@ def package(rooms):
 /*.mjs
   Content-Type: text/javascript
 """, encoding="utf8")
+    proxy = (WEB / 'account-proxy.mjs').read_text('utf8')
+    (OUT / '_worker.js').write_text(proxy.replace('__ACCOUNT_ENDPOINT__', 'http'+rooms[2:]+'/account'), encoding='utf8')
+    (OUT / '_routes.json').write_text(json.dumps({
+        'version': 1, 'include': ['/api/account'], 'exclude': []
+    }), encoding='utf8')
     archive = ROOT / f'package/NSR-Web-{release.LABEL}.zip'
     archive.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
@@ -129,14 +135,18 @@ def stage_desktop():
         shutil.rmtree(target)
     target.mkdir()
     for src in OUT.rglob("*"):
-        if not src.is_file() or src.name == "_headers":
+        if not src.is_file() or src.name in ("_headers", "_worker.js", "_routes.json", "kunio-opening.mp4"):
             continue
         dest = target / src.relative_to(OUT)
         dest.parent.mkdir(parents=True, exist_ok=True)
         if src.suffix in (".html", ".mjs"):
             if src.suffix == ".mjs":
                 dest = dest.with_suffix(".js")
-            dest.write_text(src.read_text("utf8").replace(".mjs", ".js"), encoding="utf8")
+            data = src.read_text("utf8").replace(".mjs", ".js")
+            # The launcher already bundles the intro. Share it with World League.
+            if src.name == "index.html":
+                data = data.replace('data-src="assets/video/', 'data-src="../assets/video/')
+            dest.write_text(data, encoding="utf8")
         else:
             shutil.copyfile(src, dest)
 

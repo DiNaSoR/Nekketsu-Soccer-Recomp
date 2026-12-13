@@ -4,7 +4,7 @@
  * speed, unseen and unheard, with the buttons a player would press: the title, the practice match for two (the mode
  * menu's third line, $0505 = 2), player 1's team H and player 2's team A (each moves his own cursor, $0513 and $0514,
  * 0-4 in the menu's order), the hidden pitch menu of practice matches (its cursor $0513, 0-5: 0-2 down the left
- * column, 3-5 down the right), no change of positions, both plans as they are. It stops where the kick-off waits for
+ * column, 3-5 down the right), followed by both team sheets. It stops where the kick-off waits for
  * its first frame (0F:E8A1, called from the kick-off's setup at 0F:E81A): the next picture is the match, and nothing of
  * the match has run yet. The menus are played at the console's pace whatever --pace says, so where they stop is the
  * same for every player of a room.
@@ -32,21 +32,68 @@ enum { A = 0x80, B = 0x40, START = 0x10, UP = 0x08, DOWN = 0x04, LEFT = 0x02, RI
 enum { TEAMS = 5, GROUNDS = 6, MOST = 4000 };               /* frames the menus may take at most */
 
 static int  s_home = -1, s_away, s_ground, s_minutes;
-static char s_text[16] = "none";
+/* Six roster rows in pitch order (keeper first), then the two decimal
+ * digits of the original tactics byte. 4 is the human-controlled slot. */
+enum { DEFAULT_PLAN = 62314514 };
+static unsigned s_plan[2] = { DEFAULT_PLAN, DEFAULT_PLAN };
+static char s_text[32] = "none";
+
+static bool valid_plan(unsigned code)
+{
+    unsigned bits = code % 100, rows = 0;
+    if (bits > 30 || (bits & 3) == 3) return false;
+    for (code /= 100; code; code /= 10) {
+        unsigned row = code % 10;
+        if (row < 1 || row > 6 || (rows & (1u << row))) return false;
+        rows |= 1u << row;
+    }
+    return rows == 0x7e;
+}
+
+/* Apply at the transition to the tactics screen, before the game creates
+ * the teams. Preserve the game's school/side-specific roster IDs. */
+static void set_plans(const uint8_t *ram)
+{
+    for (int side = 0; side < 2; ++side) {
+        unsigned code = s_plan[side];
+        if (code == DEFAULT_PLAN) continue;
+        cyc_mod_poke(0x523 + side, (uint8_t)(code % 100));
+        int base = 0x451 + side * 6;
+        /* The game stores pitch positions 6..1 in ascending addresses. */
+        uint8_t roster[6];
+        unsigned original = DEFAULT_PLAN / 100;
+        for (int i = 0; i < 6; ++i, original /= 10)
+            roster[original % 10 - 1] = ram[base + i];
+        code /= 100;
+        for (int i = 0; i < 6; ++i, code /= 10)
+            cyc_mod_poke(base + i, roster[code % 10 - 1]);
+    }
+}
 static bool s_kicked_off;
 
 bool nsr_match(const char *how)
 {
     int h, a, g, m = 0, n = 0;
     char tail;
-    int fields = sscanf(how, "%d,%d,%d%n,%d%c", &h, &a, &g, &n, &m, &tail);
-    if (fields == 3 && how[n]) return false;
-    if ((fields != 3 && fields != 4) || h < 0 || h >= TEAMS || a < 0 || a >= TEAMS || g < 0 || g >= GROUNDS ||
-        (fields == 4 && (m < 1 || m > 9)))
-        return false;
-    s_home = h, s_away = a, s_ground = g, s_minutes = fields == 4 ? m : 0;
+    unsigned home = DEFAULT_PLAN, away = DEFAULT_PLAN;
+    if (sscanf(how, "%d,%d,%d%n", &h, &a, &g, &n) != 3 ||
+        h < 0 || h >= TEAMS || a < 0 || a >= TEAMS || g < 0 || g >= GROUNDS) return false;
+    if (how[n] == ',') {
+        int used = 0;
+        if (sscanf(how + n, ",%d%n", &m, &used) != 1 || m < 1 || m > 9) return false;
+        n += used;
+    }
+    if (how[n] && (sscanf(how + n, ":%8u:%8u%c", &home, &away, &tail) != 2 ||
+                   !valid_plan(home) || !valid_plan(away))) return false;
+    s_plan[0] = home;
+    s_plan[1] = away;
+    s_home = h, s_away = a, s_ground = g, s_minutes = m;
     if (s_minutes) snprintf(s_text, sizeof s_text, "%d,%d,%d,%d", h, a, g, m);
     else snprintf(s_text, sizeof s_text, "%d,%d,%d", h, a, g);
+    if (home != DEFAULT_PLAN || away != DEFAULT_PLAN) {
+        size_t end = strlen(s_text);
+        snprintf(s_text + end, sizeof s_text - end, ":%u:%u", home, away);
+    }
     return true;
 }
 
@@ -132,7 +179,10 @@ bool nsr_match_prelude(void)
             if ((here = places())) pad[0] = tap ? B : 0;      /* B: no */
             break;
         case PLANS:
-            if ((here = plans())) pad[0] = pad[1] = tap ? A : 0;   /* the plan as it is: its cursor starts on EXIT */
+            if ((here = plans())) {
+                if (!seen) set_plans(ram);
+                pad[0] = pad[1] = tap ? A : 0;   /* both cursors start on EXIT */
+            }
             break;
         case KICK_OFF:
             here = kick_off();

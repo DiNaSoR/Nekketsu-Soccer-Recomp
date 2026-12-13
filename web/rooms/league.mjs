@@ -1,13 +1,11 @@
+import {defaultPlan,validPlan} from './plans.mjs';
+import {Accounts} from './accounts.mjs';
 import {DurableObject} from 'cloudflare:workers';
 
 const month=()=>new Date().toISOString().slice(0,7);
 const send=(p,msg)=>{if(p.ws.readyState===1) p.ws.send(JSON.stringify(msg));};
 const clean=s=>String(s||'').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,16)||'Player';
 const code=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),x=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x&31]).join('');
-async function hash(secret) {
-  const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret));
-  return Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,'0')).join('');
-}
 const fields='a.id,a.name,a.avatar,s.rating,s.wins,s.draws,s.losses,s.goals,s.saves,s.counters,s.awakenings';
 const joined=' FROM stats s JOIN accounts a ON a.id=s.id WHERE s.season=?';
 const fixtures='INSERT OR IGNORE INTO stats (id,season) VALUES (?,?)';
@@ -30,6 +28,13 @@ export class League extends DurableObject {
       CREATE TABLE IF NOT EXISTS results(id TEXT PRIMARY KEY, season TEXT, home TEXT, away TEXT,
         score TEXT, delta INTEGER, at_ms INTEGER);
       CREATE TABLE IF NOT EXISTS playing(id TEXT PRIMARY KEY, match TEXT, expires INTEGER);`);
+    this.accounts=new Accounts(this);
+  }
+  roomPass(pass){return this.accounts.consume(pass,'room')?.id||null;}
+  casual(match,mode,seats,teams,score,stats){
+    this.ctx.storage.transactionSync(()=>{
+      for(let i=0;i<2;i++)this.accounts.record(seats[i],match,mode,teams[i],teams[1-i],score[i],score[1-i],stats[i]);
+    });
   }
   one(query,...args){return this.db.exec(query,...args).toArray()[0];}
   card(id,season=month()){
@@ -48,6 +53,7 @@ export class League extends DurableObject {
     send(p,{type:'board',season,seasons,current:month(),me:p.id?this.card(p.id,season):null,rows});
   }
   fetch(request){
+    if(request.method==='POST')return this.accounts.request(request);
     const build=new URL(request.url).pathname.split('/')[2];
     const [client,ws]=Object.values(new WebSocketPair());
     ws.accept();
@@ -84,6 +90,10 @@ export class League extends DurableObject {
       p.ms=p.ms?Math.round(.65*p.ms+.35*ms):ms;
       return;
     }
+    if(p.session && this.accounts.session(p.session)!==p.id){
+      this.queue.delete(p.id);
+      p.ws.close(4001,'Sign in again.');return;
+    }
     if(m.type==='board')return this.board(p,m.season);
     if(m.type==='cancel'){
       if(this.queue.get(p.key)===p)this.queue.delete(p.key);
@@ -91,32 +101,26 @@ export class League extends DurableObject {
     }
     if(!['login','create','edit','search'].includes(m.type) || p.pairing || this.queue.get(p.key)===p)return;
     const fail=text=>send(p,{type:'error',text});
-    if(m.key){
-      if(typeof m.key!=='string' || !/^[a-f0-9]{64}$/.test(m.key))return fail('Check your recovery key.');
-      const credential=await hash(m.key);
-      let a=this.one('SELECT id FROM accounts WHERE credential=?',credential);
-      if(!a && m.type==='create'){
-        if(!Number.isInteger(m.avatar)||m.avatar<0||m.avatar>4)return fail('Pick a captain.');
-        a={id:crypto.randomUUID()};
-        this.db.exec('INSERT INTO accounts VALUES(?,?,?,?)',a.id,credential,clean(m.name),m.avatar);
-      }
-      if(!a)return fail('Account not found. Check your recovery key.');
-      p.id=a.id;
+    if(m.pass){
+      const user=this.accounts.consume(m.pass,'league');
+      if(!user)return fail('Sign in again to continue.');
+      p.id=user.id;
+      p.session=user.session;
       this.db.exec(fixtures,p.id,month());
-    }
+    }else if(m.key || m.type==='create')return fail('Update the launcher and link your account key.');
     if(m.type==='edit' && p.id && Number.isInteger(m.avatar) && m.avatar>=0 && m.avatar<5)
       this.db.exec('UPDATE accounts SET name=?,avatar=? WHERE id=?',clean(m.name),m.avatar,p.id);
     if(m.type!=='search')return p.id?this.board(p):fail('Sign in first.');
     if(!Number.isInteger(m.team)||m.team<0||m.team>4)return fail('Select a team.');
     const ranked=m.ranked===true;
     if(ranked && p.build!==this.env.RANKED_BUILD)return fail('Refresh the game for this season.');
-    if(ranked && !p.id)return fail('Create a player profile first.');
+    if(!p.id)return fail('Sign in to play online.');
     const card=p.id?this.card(p.id):null;
     const key=p.id||crypto.randomUUID();
     if(this.queue.has(key))return fail('Already searching on another device.');
     if(p.id && this.one('SELECT id FROM playing WHERE id=? AND expires>?',p.id,Date.now()))return fail('You already have a ranked match.');
     if(p.ws.readyState!==1)return;
-    Object.assign(p,{key,ranked,team:m.team,name:card?.name||clean(m.name),rating:card?.rating||1000,avatar:card?.avatar??m.team,at:Date.now()});
+    Object.assign(p,{key,ranked,team:m.team,plan:validPlan(m.plan)?m.plan:defaultPlan,name:card?.name||clean(m.name),rating:card?.rating||1000,avatar:card?.avatar??m.team,at:Date.now()});
     this.queue.set(key,p);
     send(p,{type:'searching'});
     if(!this.scan)this.scan=setInterval(()=>this.pair(),500);
@@ -124,6 +128,9 @@ export class League extends DurableObject {
   pair(){
     if(!this.queue.size){clearInterval(this.scan);this.scan=null;return;}
     const now=Date.now();
+    for(const p of this.queue.values())if(p.session && this.accounts.session(p.session)!==p.id){
+      this.queue.delete(p.key);p.ws.close(4001,'Sign in again.');
+    }
     for(const a of this.queue.values()){
       if(!a.ms || now-a.at<500 || now-a.last>12000)continue;
       let best=null,cost=Infinity;
@@ -145,7 +152,7 @@ export class League extends DurableObject {
   }
   async allocate(pair){
     const room=code(),id=crypto.randomUUID(),ranked=pair[0].ranked;
-    const seats=pair.map(p=>({id:p.id||null,name:p.name,team:p.team,rating:p.rating,avatar:p.avatar,ticket:crypto.randomUUID()}));
+    const seats=pair.map(p=>({id:p.id||null,name:p.name,team:p.team,plan:p.plan,rating:p.rating,avatar:p.avatar,ticket:crypto.randomUUID()}));
     if(!await this.env.ROOMS.getByName(room).reserve({id,room,seats,ranked,build:pair[0].build}))throw Error();
     pair.forEach((p,i)=>send(p,{type:'found',room,slot:i,ticket:seats[i].ticket,opponent:seats[1-i].name}));
   }

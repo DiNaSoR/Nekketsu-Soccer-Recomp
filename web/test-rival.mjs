@@ -1,4 +1,5 @@
 // node web/test-rival.mjs <local-copy.nes> <room-endpoint> <site-origin>
+import {testPlayer} from './test-account-client.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
@@ -28,7 +29,7 @@ async function until(check) {
 }
 async function enter(code,host=false) {
   const p={};
-  Object.assign(p,await connect(endpoint,host,code,{name:'Test',build,team:0,speed:125},m=>{
+  Object.assign(p,await connect(endpoint,host,code,{pass:await (await testPlayer(endpoint,origin)).pass(),name:'Test',build,team:0,speed:125},m=>{
     if (m.type==='room') p.room=m.room;
     if (m.type==='start') p.start=m;
     if (m.type==='end') p.start=null;

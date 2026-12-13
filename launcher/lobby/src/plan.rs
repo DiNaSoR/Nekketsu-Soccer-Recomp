@@ -140,7 +140,7 @@ mod tests {
     use crate::{GROUND_COUNT, MAX_INPUT_DELAY, TEAM_COUNT};
 
     const MATCH_RULES: Rules =
-        Rules { mode: NetMode::Delay, input_delay: 4, remove_slowdown: false, home_team: 3, away_team: 4, ground: 5 };
+        Rules { mode: NetMode::Delay, input_delay: 4, remove_slowdown: false, home_team: 3, away_team: 4, ground: 5, home_plan: crate::DEFAULT_PLAN, away_plan: crate::DEFAULT_PLAN };
 
     fn wire_plan(slot: u8, bind: &str, peer: &str) -> WirePlan {
         WirePlan { session_id: 123_456, slot, slots: 2, bind: bind.into(), peer: peer.into(), relay: None, rules: MATCH_RULES }

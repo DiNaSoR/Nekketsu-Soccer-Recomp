@@ -266,9 +266,9 @@
   /* Contract section 6: a change of either team or of the ground clears both seated players' Ready. The pretend
    * players get ready again after a moment. */
   function changeMatch(patch) {
-    const r = room.rules, before = [r.homeTeam, r.awayTeam, r.ground].join();
+    const r = room.rules, before = [r.homeTeam, r.awayTeam, r.ground, r.homePlan, r.awayPlan].join();
     Object.assign(r, patch);
-    if ([r.homeTeam, r.awayTeam, r.ground].join() === before) return false;
+    if ([r.homeTeam, r.awayTeam, r.ground, r.homePlan, r.awayPlan].join() === before) return false;
     for (const m of room.members) {
       if (m.seat === 'bench' || !m.ready) continue;
       m.ready = false;
@@ -569,7 +569,7 @@
       const seat = me().seat;
       need(seat === 'home' || seat === 'away', 'Take Home or Away first: the bench has no team.');
       need(room.phase === 'lobby', 'Teams change only between matches.');
-      if (changeMatch(seat === 'home' ? { homeTeam: a.team } : { awayTeam: a.team }))
+      if (changeMatch({ [seat + 'Team']: a.team, [seat + 'Plan']: a.plan }))
         sys(settings.netplay.name + ' picked ' + teamName(a.team) + ' for ' + (seat === 'home' ? 'Home' : 'Away') + '.');
       push();
     },

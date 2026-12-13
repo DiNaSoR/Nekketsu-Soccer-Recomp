@@ -1,12 +1,13 @@
 name = "nsr-rooms"
 main = "rooms.mjs"
 compatibility_date = "2026-05-01"
+compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 preview_urls = false
 
 [vars]
 ORIGIN = "https://nsr-7mq.pages.dev"
-RANKED_BUILD = "613a3e60105e"
+RANKED_BUILD = "644a64920157"
 
 [[durable_objects.bindings]]
 name = "LEAGUE"

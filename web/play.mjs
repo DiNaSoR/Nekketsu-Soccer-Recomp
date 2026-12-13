@@ -23,8 +23,15 @@ export function watch(){
 export function connection({self,waiting}){
   if(!game)return;
   game[self?'reconnecting':'missing']=waiting;
-  if(waiting)message.textContent=self?'Reconnecting…':'Waiting for opponent to reconnect…';
-  else {game.last=performance.now();message.textContent='';}
+  const offline=game.reconnecting || game.missing;
+  if(offline){
+    message.textContent=game.reconnecting?'Reconnecting…':'Waiting for opponent to reconnect…';
+    flushSound();
+    clearInput();
+  }else{
+    game.last=game.due=performance.now();
+    message.textContent='';
+  }
 }
 const K = window.NSR_KEYS;
 const mobile=mobileDevice(navigator);
@@ -67,10 +74,19 @@ function unlock() {
   } catch { /* Silent play is still possible. */ }
 }
 
+// A queued sound belongs to this timeline. Do not play it after a
+// pause, reconnect or restart. Keep only a few completed native buffers.
+const playingSources=new Set(), idleSound=[];
+function flushSound(){
+  for(const s of playingSources){s.stop();s.disconnect();}
+  playingSources.clear();
+  nextSound=0;
+}
 function sound(engine, count) {
   if (!audio || audio.state!=='running' || !count || !gain.gain.value) return;
   if (nextSound > audio.currentTime+0.09) return;
-  const buffer = audio.createBuffer(1,count,48000);
+  const index=idleSound.findIndex(b=>b.length===count);
+  const buffer=index<0 ? audio.createBuffer(1,count,48000) : idleSound.splice(index,1)[0];
   const samples = buffer.getChannelData(0), pcm = new Int16Array(engine.memory.buffer,engine.sound(),count);
   for (let i=0;i<count;i++) samples[i] = pcm[i]/32768;
   const source = audio.createBufferSource();
@@ -79,6 +95,12 @@ function sound(engine, count) {
   // Start close to the picture. Give slower devices a little more room
   // when the sound queue has actually run dry during play.
   if (nextSound<audio.currentTime+0.003) nextSound=audio.currentTime+(nextSound ? 0.04 : 0.025);
+  playingSources.add(source);
+  source.onended=()=>{
+    source.disconnect();
+    playingSources.delete(source);
+    if(idleSound.length<6)idleSound.push(buffer);
+  };
   source.start(nextSound);
   nextSound+=buffer.duration;
 }
@@ -131,9 +153,10 @@ function setPause(g,paused) {
   clearInput();
   g.blockButtons=true;
   g.due=g.last=performance.now();
-  nextSound=0;
+  flushSound();
   setVolume(g);
   if (!paused) { closeReel();canvas.focus(); return; }
+  if (!g.link) window.NSR_WEB?.checkpoint();
   $('pause-reel').hidden=!highlights();
   message.textContent='';
   $('back-lobby').hidden=!g.link || !!g.link.start.practice;
@@ -176,7 +199,7 @@ function toggleZoom() {
   g.engine.zoom(g.zoom);
   $('zoom-scale').textContent=g.zoom?'70%':'100%';
   try { localStorage.setItem('nsr.camera.zoom',g.zoom?'70':'100'); } catch {}
-  draw(g);
+  if (g.link?.correcting==null) draw(g);
 }
 $('return-game').onclick=resume.onclick=togglePause;
 $('pause-reel').onclick=watch;
@@ -284,7 +307,7 @@ for (const event of ['keydown','keyup']) {
       e.stopImmediatePropagation();
       return;
     }
-    if (event==='keydown' && !e.repeat) unlock();
+    if (event==='keydown' && !e.repeat && audio?.state!=='running') unlock();
     if (!game || !field.open) return;
     e.stopImmediatePropagation();
     if (e.metaKey || e.ctrlKey || e.altKey || e.key==='Tab') return;
@@ -315,7 +338,7 @@ for (const event of ['keydown','keyup']) {
     keys.add(name);
   },true);
 }
-window.addEventListener('pointerdown',unlock,true);
+window.addEventListener('pointerdown',()=>{if(audio?.state!=='running')unlock();},true);
 function draw(g) {
   const ptr=g.engine.draw(), buffer=g.engine.memory.buffer;
   const w=g.engine.renderWidth(), h=g.engine.renderHeight();
@@ -334,19 +357,22 @@ function tick(g,now) {
   try {
     if (document.hidden && !g.link) g.due=now+interval;
     if (now-g.due>95) g.due=now;
-    const [local,second]=reelOpen()?[0,0]:input(g);
+    let [local,second]=reelOpen()?[0,0]:input(g);
     if (g!==game || g.finishing) return;
     if (g.paused || g.reconnecting || g.missing) {
       g.due=now;
-      g.raf=requestAnimationFrame(t=>tick(g,t));
+      g.raf=requestAnimationFrame(g.tick);
       return;
     }
     const started=performance.now();
+    // Reserve time for the live step, compositing and user events. A
+    // correction can span animation frames without showing a partial rewind.
+    const deadline=started+interval*.60;
     let drew=false;
     for (let i=0; i<4 && g.due<=now+1; i++) {
       const before=g.link?.next;
-      const skipPicture=!g.link && i===0 && g.due+interval<=now+1;
-      const n=g.link ? g.link.advance(g.engine,local) : g.engine.step(local,second,skipPicture);
+      const skipPicture=i<3 && g.due+interval<=now+1 && performance.now()<deadline;
+      const n=g.link ? g.link.advance(g.engine,local,skipPicture,deadline) : g.engine.step(local,second,skipPicture);
       if (n!==null && (!g.link || g.link.start.ai)) {
         const shot=g.director.sample(g.engine,g.number++,n);
         if(shot)g.director.commit(shot);
@@ -358,9 +384,16 @@ function tick(g,now) {
         consumed();
         for (const tap of g.taps) tap.sent(submitted);
       }
+      // A write can start a reconnect synchronously inside advance().
+      // Keep its notice visible and its audio queue empty until restore.
+      if (g.reconnecting || g.missing) { drew=false; break; }
       if (n===null) {
         if (g.link.pause?.parked) { drew=true; setPause(g,true); break; }
-        if (now-g.last>420) message.textContent='Waiting for the other player…';
+        if (g.link.correcting!=null) { drew=false; break; }
+        // Waiting for packets is not time the game must fast-forward on
+        // return. Retain one frame of catch-up for the slower peer.
+        g.due=Math.max(g.due,now-interval);
+        if (now-g.last>420 && !message.textContent) message.textContent='Waiting for the other player…';
         if (now-g.last>34000) return leave();
         break;
       }
@@ -372,22 +405,39 @@ function tick(g,now) {
       if (g.link?.over) return leave(true);
       // Yield to rendering and new input after an expensive correction.
       if (!skipPicture && performance.now()-started>interval-2) break;
+      // Refresh a consumed tap before the next actual frame, including
+      // releases and a different direction on high refresh rate displays.
+      if(submitted && i<3 && g.due<=now+1) {
+        [local,second]=input(g);
+        if (g!==game || g.finishing) return;
+        if(g.paused || g.missing || g.reconnecting) break;
+      }
     }
     if (drew) draw(g);
-    g.raf=requestAnimationFrame(t=>tick(g,t));
+    g.raf=requestAnimationFrame(g.tick);
   } catch (err) {
     console.error(err);
     leave(false,'Game interrupted. Please try again.');
   }
 }
 
+export function checkpoint(){
+  const g=game;
+  return g?.engine && !g.finishing && !g.link ? captureGame(g.engine,g.speed) : null;
+}
 function leave(full=false,error='') {
   const g=game;
   if (!g || g.finishing) return;
   g.finishing=true;
   if (g.link) {
     if(g.link.start.practice)return g.done(null,error,full?'practice-over':'launcher');
-    try { g.link.send({type:'stop',full,score:finalScore(),...g.link.report}); } catch {}
+    try {
+      const stats=full && !g.link.start.ranked ? [0,1].map(i=>{
+        const v=g.engine.duelStats(i);
+        return [v&255,v>>>8&255,v>>>16&255];
+      }) : undefined;
+      g.link.send({type:'stop',full,score:finalScore(),stats,...g.link.report});
+    } catch {}
     g.timeout=setTimeout(()=>g.done(null,error || 'The room stopped responding.'),g.link.start.ranked?30000:5000);
     message.textContent=error || 'Returning to the room…';
     return;
@@ -403,8 +453,12 @@ function leave(full=false,error='') {
 }
 export function receive(msg) {
   const g=game;
-  if (!g?.link || g.finishing) return;
-  g.link.receive(msg);
+  if (!g?.link || g.finishing || (msg.epoch!=null && msg.epoch!==g.link.start.epoch)) return;
+  try { g.link.receive(msg); }
+  catch (error) {
+    console.error(error);
+    return leave(false,'Room inputs fell out of sync. Please rejoin.');
+  }
   if (msg.type==='paused' && g.paused) updatePause(g);
   if (msg.type==='resume' && g.paused) {
     setPause(g,false);
@@ -429,6 +483,7 @@ export function stop() {
   pauseScreen.hidden=true;
   for (const child of view.children) child.inert=false;
   clearInput();
+  flushSound();
   if (gain) gain.gain.value=0;
   if (document.fullscreenElement===view) document.exitFullscreen().catch(()=>{});
   if (field.open) field.close();
@@ -436,6 +491,16 @@ export function stop() {
 }
 export function active() { return !!game; }
 
+export function prepareEngine(){
+  // Compile while the local cartridge is ready and the player is choosing a
+  // mode. A bad response or interrupted download must remain retryable.
+  return modulePromise ||= fetch('game.wasm?build='+BUILD).then(r=>{
+    if (!r.ok) throw new Error('Could not download the game engine.');
+    if(WebAssembly.compileStreaming && r.headers.get('content-type')?.split(';')[0]==='application/wasm')
+      return WebAssembly.compileStreaming(r);
+    return r.arrayBuffer().then(bytes=>WebAssembly.compile(bytes));
+  }).catch(err=>{modulePromise=null;throw err;});
+}
 export async function play(rom,options,state,match,send,done) {
   if (game) throw new Error('A game is already running.');
   const link=match?.ai ? new RivalMatch(match,send) : match ? new Link(match,send) : null;
@@ -467,11 +532,7 @@ export async function play(rom,options,state,match,send,done) {
     // Leave the launcher's VS animation on screen during the fast-forward to kick-off.
     if (!match) open();
     // Key the engine cache by the same build the room compares for both seats.
-    modulePromise ||= fetch('game.wasm?build='+BUILD).then(r=>{
-      if (!r.ok) throw new Error('Could not download the game engine.');
-      return r.arrayBuffer();
-    }).then(bytes=>WebAssembly.compile(bytes)).catch(err=>{modulePromise=null;throw err;});
-    g.engine=await createEngine(await modulePromise,rom,options,match,state);
+    g.engine=await createEngine(await prepareEngine(),rom,options,match,state);
     if (g!==game || g.finishing) return;
     const run=()=>{
       if (match) open();
@@ -483,7 +544,8 @@ export async function play(rom,options,state,match,send,done) {
       g.last=g.due=performance.now();
       nextSound=0;
       pauseIfUpright();
-      g.raf=requestAnimationFrame(t=>tick(g,t));
+      g.tick=t=>tick(g,t);
+      g.raf=requestAnimationFrame(g.tick);
     };
     if (match && !match.practice) g.openTimer=setTimeout(run,1800);
     else run();

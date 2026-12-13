@@ -221,21 +221,41 @@ static void bend(int x,int y,int dx,int dy,int age,int power)
         }
 }
 
+/* A bent blade is at most four pixels high and nine pixels across.
+ * Cache the 95 integer paths once. Wind, footprints and the tips' light
+ * still change at the same cadence, even when replaying a frame. */
+typedef struct { int8_t dx[9],dy[9],length; } BladePath;
 static void grass(const View *v)
 {
+    static BladePath paths[5][19];
+    static bool ready;
+    if (!ready) {
+        for(int h=0;h<=4;h++) for(int r=-9;r<=9;r++) {
+            BladePath *p=&paths[h][r+9];
+            int n=max2(h,abs(r));
+            p->length=(int8_t)n;
+            for(int a=0;a<n;a++) {
+                p->dx[a]=(int8_t)rounded(r*(a+1),n);
+                p->dy[a]=(int8_t)rounded(h*(a+1),n);
+            }
+        }
+        ready=true;
+    }
+    int start=max2(0,(v->cx-12-48)/CELL);
+    int end=min2(COLS,(v->cx+v->w+12-48+CELL-1)/CELL);
     for(int i=0;i<ROWS;i++) {
         int line=94+i*CELL;
         if (line<v->cy-10 || line>=v->cy+v->h+6) continue;
-        for(int j=0;j<COLS;j++) {
+        for(int j=start;j<end;j++) {
             unsigned seed=grain(j,i);
             int x=root_x(j,seed), y=root_y(i,seed);
             if(x<v->cx-12 || x>=v->cx+v->w+12 || !on_pitch(x,y)) continue;
             Flex f=blades[i][j];
+            if (!f.press && !f.tip && (seed&3)==1) continue;
             /* Groups of three to five blades, not a screen-space shimmer. */
             int gust=breeze(v->t*2-x-y/2+breeze(y*2+v->t)/5);
             int drift=breeze(v->t*3-x/3+y/2);
             int wind=rounded(2*gust+drift,155);
-            if (!f.press && !f.tip && (seed&3)==1) continue;
             int count=3+((seed>>7)%3);
             int glow=bound(40+gust/5+(int)((seed>>14)&15),20,91);
             int lean=bound(wind+f.tip,-7,7);
@@ -246,10 +266,10 @@ static void grass(const View *v)
                 int height=max2(0,len-f.press/11);
                 int reach=lean+(b-count/2)*(int)(bit%2);
                 ink(v,u,w,0x063e37,42+f.press*2);
-                int length=max2(height,abs(reach));
-                for(int a=1;a<=length;a++) {
-                    int xx=u+rounded(reach*a,length), yy=w-rounded(height*a,length);
-                    bool shine=a>=length-1;
+                const BladePath *path=&paths[height][reach+9];
+                for(int a=0;a<path->length;a++) {
+                    int xx=u+path->dx[a], yy=w-path->dy[a];
+                    bool shine=a>=path->length-2;
                     unsigned tint=shine?(bit&4?0xbaf658:0x6fd65a):0x075139;
                     ink(v,xx,yy,tint,shine?glow+f.press*2:54);
                 }

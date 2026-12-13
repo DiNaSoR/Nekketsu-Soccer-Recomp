@@ -1947,7 +1947,7 @@ dependencies = [
 
 [[package]]
 name = "nekketsu-soccer-launcher"
-version = "0.16.0"
+version = "0.20.0"
 dependencies = [
  "nsr_lobby",
  "serde",

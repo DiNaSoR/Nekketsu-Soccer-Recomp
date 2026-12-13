@@ -38,6 +38,37 @@ static void band(const Sky *v,int x,int y,int length,uint32_t color,int a)
     for(int i=left;i<right;i++) row[i-v->x]=wash(row[i-v->x],color,a);
 }
 
+/* The three nested cloud bands use the same strength. Map each colour
+ * component through all three rounded washes once per strength change,
+ * then touch each covered pixel only once. Keep the two soft edge bands. */
+static void shadow(const Sky *v,int x,int y,int len,int a)
+{
+    static uint32_t lut[256];
+    static int last=-1;
+    if(a<=0 || x+len+42<=v->x || x-42>=v->x+v->w) return;
+    if(last!=a) {
+        last=a;
+        for(unsigned i=0;i<256;i++) {
+            unsigned c=i*0x010101;
+            for(int j=0;j<3;j++) c=wash(c,0x102044,a);
+            lut[i]=c;
+        }
+    }
+    const int lo=max2(76,v->x), hi=min2(948,v->x+v->w);
+    int left=max2(x-42,lo), right=min2(x+len+42,hi);
+    uint32_t *row=v->p+(y-v->y)*v->w;
+    for(int i=left;i<right;i++) {
+        unsigned c=row[i-v->x];
+        if (i>=x-14 && i<x+len+14) {
+            c=(lut[(c>>16)&255]&0xffff0000u)|(lut[(c>>8)&255]&0xff00)|(lut[c&255]&255);
+        } else {
+            c=wash(c,0x102044,a);
+            if(i>=x-28 && i<x+len+28)c=wash(c,0x102044,a);
+        }
+        row[i-v->x]=c;
+    }
+}
+
 /* Broad moving shade with a penumbra instead of a per-pixel full-screen fog. */
 static void clouds(const Sky *v)
 {
@@ -47,10 +78,7 @@ static void clouds(const Sky *v)
         int x=front+(260-y)/2+gust(y+v->t/4)/11;
         int len=111+gust(y*2-v->t/3)/7;
         const int a=opacity+gust(v->t/4)/22;
-        for(int i=0;i<3;++i) {
-            int s=14*(i+1);
-            band(v,max2(76,x-s),y,min2(948,x+len+s)-max2(76,x-s),0x102044,a/3);
-        }
+        shadow(v,x,y,len,a/3);
         if(v->g==TURF && !v->rain && x>160 && x<800)
             band(v,x+len+51,y,21,0xfff9bc,13);
     }

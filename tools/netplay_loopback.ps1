@@ -8,6 +8,7 @@ netplay_loopback.ps1 - two peers of an online match on this PC, over UDP: do the
     tools\netplay_loopback.ps1 -Rom $rom -Pace steady,console               # the host's pace is the match's
     tools\netplay_loopback.ps1 -Rom $rom -Windowed -LeaveAfter 20 -Leaver 1 -LeaveWith close
     tools\netplay_loopback.ps1 -Rom $rom -Match 1,3,4                       # straight to that kick-off (contract 6)
+    tools\netplay_loopback.ps1 -Rom $rom -Match "1,3,4:12345600:65432130"     # custom Home and Away plans
     tools\netplay_loopback.ps1 -Rom $rom -Match 1,3,4,1 -FullTime           # a one-minute match, to its end
     tools\netplay_loopback.ps1 -Rom $rom -Match 0,1,0/0,1,2                 # not the host's match: refused
 
@@ -130,7 +131,7 @@ $from = Split-Path $Exe -Parent
 if (-not $PeerHost) { if ($Bind -eq '0.0.0.0') { $PeerHost = '127.0.0.1' } else { $PeerHost = $Bind } }
 if ($LeaveAfter -gt 0 -and -not $Windowed -and $LeaveWith -ne 'kill') { throw '-LeaveAfter needs -Windowed (a window to close or to give Escape)' }
 if ($MatchOf.Count -gt 2) { throw '-Match: one match for both peers, or peer 0''s/peer 1''s' }
-foreach ($m in $MatchOf) { if ($m -notmatch '^[0-4],[0-4],[0-5](,[1-9])?$') { throw "-Match ${m}: H,A,G[,M]: teams 0-4, ground 0-5, minutes 1-9" } }
+foreach ($m in $MatchOf) { if ($m -notmatch '^[0-4],[0-4],[0-5](,[1-9])?(:[1-6]{6}[0-3][0-9]:[1-6]{6}[0-3][0-9])?$') { throw "-Match ${m}: H,A,G[,M][:homePlan:awayPlan]: teams 0-4, ground 0-5, minutes 1-9" } }
 if ($MatchText -and $PadOnly) { throw '-Match plays with the scripted seats: the test pad presses Start, which pauses a match' }
 if ($FullTime -and (-not $MatchText -or $LeaveAfter -gt 0)) { throw '-FullTime needs -Match, and no -LeaveAfter' }
 if ($Refused -and ($FullTime -or $LeaveAfter -gt 0)) { throw 'two different matches are refused before the first frame: no -FullTime, no -LeaveAfter' }

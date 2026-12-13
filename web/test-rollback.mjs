@@ -14,8 +14,24 @@ const engine=await createEngine(mod,rom,settings,match);
 const reference=await createEngine(mod,rom,settings,match);
 const remote=f=>[1,10,68,136,0,129,4,130][Math.floor(f/11)%8];
 const sent=[],digests=[];
-let replayed=0,received=0,stalls=0;
+let replayed=0,received=0,stalls=0,yields=0;
+const budgeted=process.argv.includes('--budgeted');
 class ComparedLink extends Link {
+  advance(e,pad) {
+    if(!budgeted)return super.advance(e,pad);
+    // Worst case on a slow device. Give the correction one step per paint.
+    let n;
+    do {
+      const cursor=this.correcting;
+      n=super.advance(e,pad,false,0);
+      if(this.correcting!==null){
+        assert.equal(n,null);
+        assert.notEqual(this.correcting,cursor);
+        ++yields;
+      }
+    }while(this.correcting!==null);
+    return n;
+  }
   simulate(e,f,...inputs) {
     if (f<this.frame) ++replayed;
     const entry=super.simulate(e,f,...inputs);
@@ -98,4 +114,5 @@ assert.equal(engine.checksum(),reference.checksum());
 assert.equal(link.confirmed,frame);
 assert(replayed>0 && stalls>0);
 assert.deepEqual(digests,[120,240,360,480,600]);
-console.log({confirmed:link.confirmed,replayed,stalls,digests});
+if(budgeted)assert(yields>0);
+console.log({confirmed:link.confirmed,replayed,stalls,yields,digests});

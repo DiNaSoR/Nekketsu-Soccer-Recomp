@@ -172,10 +172,10 @@ export class RivalMatch {
     this.next=0;
     this.opponent=new Rival(1-start.slot,start.ai);
   }
-  advance(e,local) {
+  advance(e,local,skipPicture=false) {
     const opponent=this.opponent;
     const button=e.cinematic?.() ? 0 : opponent.tick(this.next%3===0 ? observe(e,opponent.side) : null);
-    const samples=opponent.side ? e.step(local,button) : e.step(button,local);
+    const samples=opponent.side ? e.step(local,button,skipPicture) : e.step(button,local,skipPicture);
     this.next++;
     this.over=e.over();
     if (this.over) this.score=e.finalScore?.() ?? -1;

@@ -1,4 +1,5 @@
 // Integration test, run against a test room on a deployed worker. Requires ws 8.
+import {testPlayer} from './test-account-client.mjs';
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -44,7 +45,7 @@ async function until(f) {
 }
 async function join(i) {
   const p=peers[i];
-  const connection=await connect(endpoint,i===0,code,{build,name:'Test '+(i+1),roomName:'Private test',team:i,speed:i===0?115:100},m=>{
+  const connection=await connect(endpoint,i===0,code,{pass:await (await testPlayer(endpoint,origin)).pass(),build,name:'Test '+(i+1),roomName:'Private test',team:i,speed:i===0?115:100},m=>{
     if (m.type==='room') p.room=m.room;
     if (m.type==='closed') p.closed=m.reason;
     if (m.type==='end') p.end=m.reason;
@@ -73,11 +74,24 @@ try {
     p.room.rules.inputDelay===inputDelay && p.room.rules.speed===speed));
   for (const p of peers) p.send({type:'lobby_ready',ready:true});
   await until(()=>a.room.members.every(m=>m.ready));
+  a.send({type:'lobby_team',team:0,plan:12345600});
+  await until(()=>peers.every(p=>p.room.rules.homePlan===12345600 && p.room.members.every(m=>!m.ready)));
+  b.send({type:'lobby_team',team:2,plan:65432130});
+  a.send({type:'lobby_team',team:0,plan:12344614}); // duplicated player
+  a.send({type:'lobby_team',team:0,plan:12345603}); // illegal shot frequency
+  await until(()=>peers.every(p=>p.room.rules.awayPlan===65432130));
+  for(const p of peers)p.send({type:'lobby_ready',ready:true});
+  await until(()=>a.room.members.every(m=>m.ready));
   a.send({type:'lobby_kickoff'});
   await until(()=>peers.every(p=>p.link));
   assert.equal(a.link.start.host,true,'Worker still serving old room protocol');
   assert.equal(b.link.start.host,false);
   for (const p of peers) assert.equal(p.link.start.rules.speed,speed);
+  for(const p of peers){
+    assert.equal(p.link.start.rules.homePlan,12345600);
+    assert.equal(p.link.start.rules.awayPlan,65432130);
+  }
+  console.log('Game plans synchronized and ready reset');
   console.log('Both seats received the host speed',speed+'%');
   for (const p of peers) p.engine=await createEngine(module,rom,{screen:p===a?'wide':'4:3',smoothMotion:true,removeFlicker:true},p.link.start);
   const begin=Date.now();

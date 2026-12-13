@@ -6,6 +6,20 @@ const fps=20;
 export class Director {
   frames=[]; clips=[]; best=null; pending=null; lastKind=0; target=null;
   grace=0; recent=0; motion=[]; energy=0; peak=-1; saves=null;
+  // The rolling camera used to allocate 4.6 MB of new pixel arrays / second.
+  // Never recycle a buffer while a kept clip or the goal replay owns it.
+  freeFrames=[]; freeSound=[];
+  release(key,buffer){
+    if(!buffer || this.best?.[key].includes(buffer) || this.pending?.[key].includes(buffer) ||
+      this.clips.some(c=>c[key].includes(buffer)))return;
+    const pool=key==='frames'?this.freeFrames:this.freeSound;
+    if(pool.length<12)pool.push(buffer);
+  }
+  discard(s){
+    if(!s)return;
+    this.release('frames',s.pixels);
+    this.release('audio',s.pcm);
+  }
   sample(e,f,n){
     const age=e.goalAge(), cut=e.counter(), kind=(cut>>>8)&255;
     if(!age && !kind && !e.inMatch())return null;
@@ -14,10 +28,18 @@ export class Director {
     const ptr=!still && age<=12 && f%3===0 && e.replayCam();
     const view=ptr && !this.best?.weight && e.rivalView(0);
     const ball=view?new Int16Array(e.memory.buffer,view+96,4):null;
+    let pixels=null,pcm=null;
+    if(ptr){
+      pixels=this.freeFrames.pop() ?? new Uint8ClampedArray(320*180*4);
+      pixels.set(new Uint8ClampedArray(e.memory.buffer,ptr,pixels.length));
+    }
+    if(n && (!still || kind!==this.lastKind)){
+      const index=this.freeSound.findIndex(buf=>buf.length===n);
+      pcm=index<0 ? new Int16Array(n) : this.freeSound.splice(index,1)[0];
+      pcm.set(new Int16Array(e.memory.buffer,e.sound(),n));
+    }
     return {age,kind,still,saves:(e.duelStats(0)&255)+(e.duelStats(1)&255),
-      ball:ball && ball[0]>=0 && ball[0]<4 ? ball.slice(1) : null,
-      pixels:ptr?new Uint8ClampedArray(e.memory.buffer,ptr,320*180*4).slice():null,
-      pcm:n && (!still || kind!==this.lastKind)?new Int16Array(e.memory.buffer,e.sound(),n).slice():null};
+      ball:ball && ball[0]>=0 && ball[0]<4 ? ball.slice(1) : null,pixels,pcm};
   }
   commit(s){
     if(this.saves!==null && s.saves>this.saves && !s.kind && !this.target)
@@ -36,16 +58,17 @@ export class Director {
     if(s.age>12){
       // Preserve the Japanese call and roar as the replay's sound bed.
       if(this.pending?.audio.length<120 && s.pcm)this.pending.audio.push(s.pcm);
+      else this.release('audio',s.pcm);
       if(s.age>18 && s.age<118 && this.pending)this.instant={clip:this.pending,t:(s.age-18)/100};
       else this.instant=null;
       return;
     }
     this.instant=null;
     if(!s.age)this.pending=null;
-    if(s.still)return;
+    if(s.still){this.discard(s);return;}
     if(s.pixels){
       this.frames.push(s.pixels);
-      if(this.frames.length>50)this.frames.shift();
+      if(this.frames.length>50)this.release('frames',this.frames.shift());
       if(!this.best?.weight){
         // A scoreless match still gets the most active passage of play.
         const a=this.ball,b=this.ball=s.ball;
@@ -57,7 +80,7 @@ export class Director {
     }
     if(s.pcm){
       (this.sound ||= []).push(s.pcm);
-      if(this.sound.length>150)this.sound.shift();
+      if(this.sound.length>150)this.release('audio',this.sound.shift());
     }
     if(this.target && (this.target.goal ? s.age>=11 : ++this.target.after>=79)){
       const {goal,kind}=this.target;
@@ -123,11 +146,12 @@ function project(c,clip,t,small){
 }
 export function instant(director){
   const c=$('instant');
-  if(!director?.instant){c.hidden=true;return;}
+  if(!director?.instant){if(!c.hidden)c.hidden=true;return;}
   const {clip,t}=director.instant;
   // The last second of play fills the two-second goal break.
-  project(c.getContext('2d'),{frames:clip.frames.slice(-20)},t,true);
-  c.hidden=false;
+  clip.finish ||= {frames:clip.frames.slice(-20)};
+  project(c.getContext('2d'),clip.finish,t,true);
+  if(c.hidden)c.hidden=false;
 }
 function stopMovie(){
   cancelAnimationFrame(raf);

@@ -446,8 +446,8 @@ async fn lobby_rules(shared: Shd<'_>, rules: nsr_lobby::Rules) -> Result<(), Str
 }
 
 #[tauri::command]
-async fn lobby_team(shared: Shd<'_>, team: u8) -> Result<(), String> {
-    lobby::team(&shared, team)
+async fn lobby_team(shared: Shd<'_>, team: u8, plan: Option<u32>) -> Result<(), String> {
+    lobby::team(&shared, team, plan)
 }
 
 #[tauri::command]

@@ -2,8 +2,10 @@
 #   .\tools\build.ps1 -Rom C:\path\to\your-copy.nes                 # -> build\
 #   .\tools\build.ps1 -Rom C:\path\to\your-copy.nes -Dir D:\b -Jobs 2
 #   .\tools\build.ps1 -Rom C:\path\to\your-copy.nes -NoLauncher      # the engine and the Classic launcher only
+#   .\tools\build.ps1 -Rom C:\path\to\your-copy.nes -BuildProfile quick    # faster development builds
 # Then tools\package.py makes the folder and the zip that are given away.
-param([Parameter(Mandatory = $true)][string]$Rom, [string]$Dir = '', [int]$Jobs = 4, [switch]$NoLauncher)
+param([Parameter(Mandatory = $true)][string]$Rom, [string]$Dir = '', [int]$Jobs = 4, [switch]$NoLauncher,
+      [ValidateSet('release','quick')][string]$BuildProfile = 'release')
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot\..").Path
 if (-not $Dir) { $Dir = Join-Path $root 'build' }
@@ -14,7 +16,7 @@ $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.
 if (-not $vs) { throw 'Visual Studio 2022 with the C++ tools was not found' }
 $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
 
-cmd /c "`"$vcvars`" >nul && cmake -S `"$root`" -B `"$Dir`" -G Ninja -DCMAKE_BUILD_TYPE=Release `"-DNESRECOMP_ROM=$Rom`""
+cmd /c "`"$vcvars`" >nul && cmake -S `"$root`" -B `"$Dir`" -G Ninja -DCMAKE_BUILD_TYPE=Release -DNESRECOMP_BUILD_PROFILE=$BuildProfile `"-DNESRECOMP_ROM=$Rom`""
 if ($LASTEXITCODE -ne 0) { throw 'configure failed' }
 cmd /c "`"$vcvars`" >nul && cmake --build `"$Dir`" -j $Jobs"
 if ($LASTEXITCODE -ne 0) { throw 'build failed' }

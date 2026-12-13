@@ -47,7 +47,8 @@ export async function createEngine(module, rom, settings, match, resume) {
   const rules = match?.rules;
   const code = e.boot(view, +settings.smoothMotion, +settings.removeFlicker,
     +(rules?.removeSlowdown ?? settings.removeSlowdown), match?.slot ?? -1,
-    rules?.homeTeam, rules?.awayTeam, rules?.ground);
+    rules?.homeTeam, rules?.awayTeam, rules?.ground,
+    rules?.homePlan ?? 62314514, rules?.awayPlan ?? 62314514);
   if (code) throw new Error('Game initialization failed at step ' + code + '.');
   const speed=matchSpeed(rules ?? settings);
   e.speed?.(speed);

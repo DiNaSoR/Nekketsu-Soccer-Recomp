@@ -7,10 +7,13 @@
   <title>Nekketsu Soccer Recomp</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="finish.css">
+  <link rel="stylesheet" href="tactics.css">
   <script src="errtrap.js"></script>
   <script src="pixel.js" defer></script>
   <script src="keys.js" defer></script>
   <script src="match.js" defer></script>
+  <script src="squad.js" defer></script>
+  <script src="tactics.js" defer></script>
   <script src="assets.js" defer></script>
   <script src="sound.js" defer></script>
   <script src="audio.js" defer></script>
@@ -250,7 +253,10 @@
           </section>
           <div class="browse-side">
             <section class="panel" aria-labelledby="you-h">
-              <h2 class="panel-h" id="you-h">Your name</h2>
+              <div class="plan-tools">
+                <h2 class="panel-h" id="you-h">Your name</h2>
+                <button class="btn btn--small" id="fav-plan" type="button" aria-haspopup="dialog">Game plan</button>
+              </div>
               <div class="field">
                 <input id="name" type="text" maxlength="16" autocomplete="off" spellcheck="false" aria-labelledby="you-h" aria-describedby="name-note">
                 <span class="field-count" id="name-count" aria-hidden="true"></span>
@@ -309,6 +315,7 @@
             <section class="panel bench" id="bench" aria-label="Bench"></section>
           </div>
           <div class="room-actions">
+            <button class="btn" id="room-plan" type="button" aria-haspopup="dialog" hidden>Game plan</button>
             <button class="btn btn--ready" id="ready-btn" role="switch" aria-checked="false" data-sfx="none"><span class="lamp"></span><span id="ready-label">Ready?</span></button>
             <button class="btn btn--gold btn--kick" id="kickoff-btn"><span data-icon="ball"></span>Kick off</button>
             <p class="why" id="kickoff-why"></p>
@@ -452,6 +459,38 @@
     </div>
   </div>
 
+  <div class="overlay ov-modal" id="ov-plan" hidden role="dialog" aria-modal="true" aria-labelledby="plan-h">
+    <section class="plan-board">
+      <header class="plan-header">
+        <img alt="" id="plan-crest">
+        <div><div id="plan-team"></div><h2 id="plan-h">Game plan</h2></div>
+        <div class="plan-tabs" role="tablist" aria-label="Game plan">
+          <button type="button" role="tab" id="plan-tactics-tab" aria-selected="true" aria-controls="plan-options"><i aria-hidden="true"></i>Tactics</button>
+          <button type="button" role="tab" id="plan-status-tab" aria-selected="false" aria-controls="plan-status"><i aria-hidden="true"></i>Player status</button>
+        </div>
+      </header>
+      <div class="plan-body">
+        <div class="plan-lineup">
+          <div id="plan-pitch" role="group" aria-label="Lineup" aria-describedby="plan-hint">
+            <div class="plan-lines" aria-hidden="true"><i></i></div>
+          </div>
+          <div id="plan-hint" role="status"></div>
+        </div>
+        <div id="plan-options" role="tabpanel" aria-labelledby="plan-tactics-tab"></div>
+        <div id="plan-status" role="tabpanel" aria-labelledby="plan-status-tab" hidden>
+          <div id="plan-profile" aria-live="polite" aria-atomic="true"></div>
+          <div id="plan-stats"></div>
+          <div class="plan-note">Outfield drills on grass · Speeds in pixels per game tick</div>
+        </div>
+      </div>
+      <footer class="plan-footer">
+        <button type="button" class="btn btn--small btn--ghost" id="plan-reset">Defaults</button>
+        <button type="button" class="btn btn--small btn--ghost" id="plan-cancel">Cancel</button>
+        <button type="button" class="btn btn--small btn--gold" id="plan-apply">Apply plan</button>
+      </footer>
+    </section>
+  </div>
+
   <div class="overlay ov-modal" id="ov-team" hidden role="dialog" aria-modal="true" aria-labelledby="team-h">
     <div class="modal team-pick">
       <h2 class="sr" id="team-h">Choose your team</h2>
@@ -482,6 +521,15 @@
       </div>
     </div>
   </div>
+
+  <section id="opening" hidden role="dialog" aria-modal="true" aria-label="Opening movie" data-sfx="none">
+    <video id="opening-film" data-src="assets/video/kunio-opening.mp4" playsinline webkit-playsinline
+      preload="none" disablepictureinpicture disableremoteplayback></video>
+    <button type="button" id="opening-skip" aria-label="Skip opening">
+      <span>Skip <i aria-hidden="true"></i></span>
+    </button>
+    <button type="button" id="opening-sound" hidden>Sound on</button>
+  </section>
 
   <div id="ters-splash" hidden aria-hidden="true">
     <div class="ters-rays"></div>

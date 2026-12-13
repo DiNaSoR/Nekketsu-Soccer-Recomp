@@ -67,7 +67,7 @@ static int match_pads(uint16_t addr)
 }
 
 API(cartridge) uint8_t *cartridge(void) { return cart + 16; }
-API(boot) int boot(int view, int motion, int sprites, int steady, int side, int home, int away, int ground)
+API(boot) int boot(int view, int motion, int sprites, int steady, int side, int home, int away, int ground, unsigned home_plan, unsigned away_plan)
 {
     const char *views[] = {"narrow", "wide", "21:9", "32:9"};
     seat = side;
@@ -81,9 +81,13 @@ API(boot) int boot(int view, int motion, int sprites, int steady, int side, int 
     if (!nsr_register_counter() || !nes_mod_register_function_entry_plugin("web.pads", 0xFE1B, match_pads) ||
         !nes_mod_set_function_hook_enabled("web.pads", 1) || !cyc_hooks_validate()) return 3;
     if (nsr_online()) {
-        char fixture[24];
-        snprintf(fixture, sizeof fixture, "%d,%d,%d", home, away, ground);
+        char fixture[48];
+        if (home_plan || away_plan)
+            snprintf(fixture, sizeof fixture, "%d,%d,%d:%u:%u", home, away, ground, home_plan, away_plan);
+        else snprintf(fixture, sizeof fixture, "%d,%d,%d", home, away, ground);
         if (!nsr_match(fixture) || !nsr_match_prelude()) return 4;
+        /* Build the turf during the VS screen, before the first timed frame. */
+        nsr_prepare_pitch();
     }
     cyc_render_frame_done();
     return cyc_audio_enable(48000) ? 0 : 5;
@@ -196,21 +200,24 @@ API(draw) uint32_t *draw(void)
         for (int i=0; i<w*h; ++i) pixels[i] = rgba(goal[i]);
         return pixels;
     }
-    const uint32_t *src = cyc_render_present(&w, &h);
-    const uint32_t *native = src;
+    w = cyc_video_width();
     int crop = w == 256;
-    /* Match the desktop 4:3 overscan crop. CSS applies the pixel aspect ratio. */
-    if (crop) src += 6 * w + 8, h = 224;
+    h = crop ? 224 : 240;
     int stride = crop ? 240 : w;
     int field = NSR_FIELD_ROWS - (crop ? 6 : 0);
     render_w = EXPAND(stride);
     render_h = EXPAND(h);
-    bool expanded = zoom_out && nsr_pitch_view(pixels, render_w, EXPAND(field));
-    bool ribbon = expanded || (in_match() && pitch_line(0));
-    if (expanded) {
+    const uint32_t *native = zoom_out ? nsr_pitch_view(pixels, render_w, EXPAND(field), w) : NULL;
+    bool ribbon = native || (in_match() && pitch_line(0));
+    if (native) {
+        w = 256;
         field = EXPAND(field);
         for (int i = 0; i < field * render_w; ++i) pixels[i] = rgba(pixels[i]);
     } else {
+        native = cyc_render_present(&w,&h);
+        /* Match the desktop 4:3 overscan crop. */
+        const uint32_t *src = native;
+        if (crop) src += 6 * w + 8, h = 224;
         render_w = stride;
         render_h = h;
         for (int y = 0; y < (ribbon ? field : h); ++y)

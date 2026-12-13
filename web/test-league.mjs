@@ -19,10 +19,18 @@ const until=async(f,ms=10000)=>{
   while(!f()){if(Date.now()>end)throw Error('Timeout '+f);await wait(12);}
 };
 const peers=[];
-function account(name,team){
-  const p={name,team,key:randomBytes(32).toString('hex'),ws:new Socket(url+'/league/'+build)};
+async function account(name,team){
+  const request=async(data,key)=>{
+    const r=await fetch('http://127.0.0.1:8874/account',{method:'POST',headers:{origin,'Content-Type':'application/json',
+      ...(key?{Authorization:'Bearer '+key}:{})},body:JSON.stringify(data)});
+    assert.equal(r.status,200);return r.json();
+  };
+  const {player,session:key}=await request({action:'register',username:name+randomBytes(5).toString('hex'),
+    avatar:team,password:randomBytes(22).toString('hex')});
+  const {pass}=await request({action:'pass',purpose:'league',owner:player.id},key);
+  const p={name,team,key,ws:new Socket(url+'/league/'+build)};
   p.cmd=msg=>p.ws.send(JSON.stringify(msg));
-  p.ws.onopen=()=>p.cmd({type:'create',name,avatar:team,key:p.key});
+  p.ws.onopen=()=>p.cmd({type:'login',pass});
   p.ws.onmessage=({data})=>{
     const m=JSON.parse(data);
     if(m.type==='pulse')p.cmd({type:'echo',n:m.n});
@@ -45,7 +53,7 @@ async function enter(p){
   Object.assign(p,session);
 }
 try{
-  peers.push(account('Mika',0),account('Haru',3));
+  peers.push(await account('Mika',0),await account('Haru',3));
   await until(()=>peers.every(p=>p.board?.me?.rating===1000));
   for(const p of peers)p.cmd({type:'search',ranked:true,team:p.team});
   await until(()=>peers.every(p=>p.found));

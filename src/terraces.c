@@ -72,6 +72,8 @@ static void cel(const Bank *b,const Fan *f,const char *map,int w,int h,int x,int
 {
     int left=x-(d>0?w/2:1-w/2)*s;
     for (int j=0;j<h;j++,y+=s) {
+        if (y+s<=b->cy) { map+=w; continue; }
+        if (y>=b->cy+b->h) break;
         int px=left;
         for (int i=0;i<w;i++,px+=d*s) {
             unsigned char code=*map++;
@@ -288,8 +290,10 @@ static void flag(const Bank *b,int x,int base,int side,int dir,int variant)
         int wave=pulse(t*2-u*3), bend=(wave*u)/(length*5);
         int h=pennant?1+(height-1)*(length-u)/length:height;
         int dx=u-length/2, fold=wave*5+12;
-        for(int j=0;j<h;++j) {
-            int yy=cap+bend+j+u/16;
+        int top=cap+bend+u/16;
+        int first=limit(b->cy-top,0,h),end=limit(b->cy+b->h-top,first,h);
+        for(int j=first;j<end;++j) {
+            int yy=top+j;
             unsigned c=k->shirt;
             if (!pennant) {
                 bool stripe=abs(dx+(j-height/2)/2)>length/2-(front?10:7);
@@ -440,7 +444,10 @@ static void banner(const Bank *b,int mark,int x,int y,bool close)
         int dy16=ripple+(16*lean*dir*col)/(close?460:320);
         int shift=(dy16+(dy16<0?-8:8))/16;
         int top=cap+shift;
-        for(int j=0;j<high;j++) {
+        /* Clip before sampling the print. At midfield much of both
+         * banners can be just above the top edge of the camera. */
+        int first=limit(b->cy-top,0,high),end=limit(b->cy+b->h-top,first,high);
+        for(int j=first;j<end;j++) {
             int tilt=lean*j/mast;
             int u=col+dir*tilt;
             if(u<=s || u>length) continue;
@@ -481,6 +488,7 @@ static void row(const Bank *b,int y,int n,bool back)
     seats.h=limit(y+1-b->cy,0,b->h);
     b=&seats;
     for (int x=9+(n&1)*10;x<PITCH_W-5;x+=20) {
+        if (x<b->cx-15 || x>=b->cx+b->w+15) continue;
         int aisle=(x+48)%176;
         if (aisle<13 || abs(x-512)<8) continue;
         int side=section_at(x);

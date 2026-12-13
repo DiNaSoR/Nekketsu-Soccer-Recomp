@@ -57,7 +57,8 @@ mod tests;
 /// Bumped whenever the wire protocol changes; a mismatch is refused with a readable reason.
 /// 2: the rules carry the match (teams and pitch), and members pick their team.
 /// 3: host UDP bridge with automatic TCP fallback for NAT and port-forwarded rooms.
-pub const PROTOCOL_VERSION: u32 = 3;
+/// 4: both team sheets travel with the match, including both players' tactics.
+pub const PROTOCOL_VERSION: u32 = 4;
 /// UDP port rooms announce themselves on.
 pub const DISCOVERY_PORT: u16 = 47_777;
 /// TCP port of a room's lobby, unless the host picks another.
@@ -111,6 +112,28 @@ pub struct Rules {
     /// The pitch, 0..GROUND_COUNT; larger values are clamped.
     #[serde(default)]
     pub ground: u8,
+    #[serde(default = "default_plan")]
+    pub home_plan: u32,
+    #[serde(default = "default_plan")]
+    pub away_plan: u32,
+}
+
+/// Six roster numbers in pitch order, then two decimal digits for the tactics byte.
+pub const DEFAULT_PLAN: u32 = 62_314_514;
+fn default_plan() -> u32 { DEFAULT_PLAN }
+
+pub fn valid_plan(plan: u32) -> bool {
+    let bits = plan % 100;
+    if bits > 30 || bits & 3 == 3 { return false; }
+    let mut code = plan / 100;
+    let mut seen = 0;
+    while code > 0 {
+        let n = code % 10;
+        if !(1..=6).contains(&n) || seen & (1 << n) != 0 { return false; }
+        seen |= 1 << n;
+        code /= 10;
+    }
+    seen == 0x7e
 }
 
 fn default_away_team() -> u8 {
@@ -119,7 +142,7 @@ fn default_away_team() -> u8 {
 
 impl Default for Rules {
     fn default() -> Self {
-        Rules { mode: NetMode::Rollback, input_delay: 2, remove_slowdown: true, home_team: 0, away_team: 1, ground: 0 }
+        Rules { mode: NetMode::Rollback, input_delay: 2, remove_slowdown: true, home_team: 0, away_team: 1, ground: 0, home_plan: DEFAULT_PLAN, away_plan: DEFAULT_PLAN }
     }
 }
 
@@ -352,6 +375,11 @@ impl Session {
     /// both seated players' Ready.
     pub fn set_team(&self, team: u8) {
         self.inner.send(wire::ClientMsg::Team { team });
+    }
+
+    /// Submit a team and its game plan as one change, scoped to this player's seat.
+    pub fn set_lineup(&self, team: u8, plan: u32) {
+        self.inner.send(wire::ClientMsg::Lineup { team, plan });
     }
 
     /// Host only, in the lobby phase. Values out of range are clamped; a new team or pitch clears

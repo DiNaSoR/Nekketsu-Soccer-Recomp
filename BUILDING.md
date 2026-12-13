@@ -32,6 +32,8 @@ cd Nekketsu-Soccer-Recomp
 python tools\package.py --rom C:\path\to\your-copy.nes
 ```
 
+The Windows build script uses the fully optimized `release` profile by default. Add `-BuildProfile quick` for faster development builds.
+
 `build.ps1` builds in `build\`: the engine (`nes_game.exe`), the launcher (`Nekketsu-Soccer-Recomp.exe`, from `launcher\app`), the
 Classic launcher (`Nekketsu-Soccer-Recomp-Classic.exe`) and NESRecomp itself.
 NESRecomp translates your copy into C there, in `build\cycle-nes_game\generated\`, only to learn where the hooks of `game.toml` are;

@@ -22,7 +22,7 @@ export function controller(root, pauseMatch) {
   const marks=Array.from(base.querySelectorAll('i'));
   const keys=Array.from(root.querySelectorAll('[data-key]'));
   const held=new Map();
-  let drag=null, pending=0, dir=0, lit=-1, lastKeys=0;
+  let drag=null, pending=0, dir=0, flick=0, lit=-1, lastKeys=0;
   let lastX=0,lastY=0;
 
   function position(x,y,mask) {
@@ -42,11 +42,15 @@ export function controller(root, pauseMatch) {
     if (drag?.id!==e.pointerId) return;
     const x=(e.clientX-drag.x)/drag.radius, y=(e.clientY-drag.y)/drag.radius;
     dir=direction(x,y,dir);
+    flick=dir;
     position(x,y,dir);
   }
   function release(e) {
     if (drag?.id===e.pointerId) {
       drag=null;
+      // Preserve a deliberate thumb flick between samples. A cancellation
+      // or lost capture must never inject motion after the gesture ends.
+      if(e.type!=='pointerup')flick=0;
       dir=0;
       position(0,0,0);
     }
@@ -55,7 +59,7 @@ export function controller(root, pauseMatch) {
   function reset() {
     drag=null;
     held.clear();
-    pending=dir=0;
+    pending=flick=dir=0;
     position(0,0,0);
     display(0);
   }
@@ -98,7 +102,7 @@ export function controller(root, pauseMatch) {
   base.onpointermove=move;
   root.oncontextmenu=e=>e.preventDefault();
   function read() {
-    let mask=dir|pending;
+    let mask=(dir || flick)|pending;
     for (const value of held.values()) mask|=value;
     return mask;
   }
@@ -120,7 +124,7 @@ export function controller(root, pauseMatch) {
   return {
     read,display,reset,
     // Keep quick taps until a frame actually runs, even at high refresh rates.
-    consumed(){pending=0;},
+    consumed(){pending=flick=0;},
     show(visible) { reset(); root.hidden=!visible; }
   };
 }

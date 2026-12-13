@@ -137,6 +137,8 @@ All buttons can be changed in the settings.
 ## Online matches
 
 **Browser players** can [join a public host](web/README.md#find-a-player) in one click or [play by code](web/README.md#play-with-a-friend) without port forwarding.
+Use **Game plan** in the lobby to [set positions and tactics](web/README.md#game-plan) for your school. Open **Player status** and select a shirt to see that player’s position and measured abilities. In a room, each seated player can adjust their own side before kickoff. A change clears both Ready votes.
+
 The instructions below cover the separate Windows multiplayer system.
 
 Two players, each with this program and their own copy of the game, can play each other over a network.

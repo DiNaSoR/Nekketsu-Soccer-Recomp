@@ -1,4 +1,5 @@
 // Exercise the worker with isolated build IDs. Test rooms never appear on a real player's board.
+import {testPlayer} from './test-account-client.mjs';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {createRequire} from 'node:module';
@@ -26,7 +27,7 @@ function browse(engine) {
 }
 async function enter(code,host,opts={}) {
   const p={pings:new Map()};
-  const hello={build,team:1,name:'Akira',roomName:'Night Cup',speed:115,...opts};
+  const hello={pass:await (await testPlayer(endpoint,origin)).pass(),build,team:1,name:'Akira',roomName:'Night Cup',speed:115,...opts};
   const connection=await connect(endpoint,host,code,hello,msg=>{
     if (msg.type==='room') p.room=msg.room;
     if (msg.type==='latency') p.pings.set(msg.id,msg.ms);

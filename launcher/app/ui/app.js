@@ -636,10 +636,104 @@
     body.classList.add('tv-zoom');
   }
 
-  /* The player's copy is in: the cartridge goes into the console, the TV switches on, and the title comes up on it. */
+  // Start loading during the cartridge animation, only after the ROM is accepted.
+  // Leaving by click, natural end, or a failed download always runs the same cleanup.
+  let skipOpening = null;
+  function prepareOpening(film) {
+    const src = film.dataset.src;
+    film.preload = 'auto';
+    // Pages and the embedded asset handler can answer a byte range with
+    // the whole file. Give iOS and the Windows webview a seekable local URL.
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+      (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    if (!ios && !window.__TAURI__) {
+      film.src = src;
+      return null;
+    }
+    const controller = new AbortController();
+    const ready = fetch(src, { signal: controller.signal })
+      .then(r => r.ok ? r.blob() : null).catch(() => null);
+    return { ready, controller };
+  }
+
+  function playOpening(file, next) {
+    const layer = $('#opening'), film = $('#opening-film');
+    const skip = $('#opening-skip'), sound = $('#opening-sound');
+    const prefs = AU.prefs();
+    const upright = window.NSR_WEB && matchMedia('(orientation: portrait)');
+    const covered = () => document.hidden || upright?.matches;
+    let timer, attempt = 0, localUrl;
+    function finish() {
+      if (skipOpening !== finish) return;
+      skipOpening = null;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', sync);
+      upright?.removeEventListener('change', sync);
+      film.onended = film.onerror = film.onplaying = film.ontimeupdate = null;
+      skip.onclick = sound.onclick = null;
+      layer.hidden = sound.hidden = true;
+      layer.classList.remove('is-playing');
+      film.pause();
+      film.removeAttribute('src');
+      film.load();
+      file?.controller.abort();
+      if (localUrl) URL.revokeObjectURL(localUrl);
+      AU.away(false);
+      next();
+    }
+    function heartbeat() {
+      clearTimeout(timer);
+      if (!covered()) timer = setTimeout(finish, file && !localUrl ? 25000 : 10000);
+    }
+    async function sync() {
+      const id = ++attempt;
+      heartbeat();
+      if (covered()) { film.pause(); return; }
+      try {
+        if (file && !localUrl) {
+          const bytes = await file.ready;
+          if (skipOpening !== finish || id !== attempt) return;
+          if (!bytes?.size) return finish();
+          localUrl = URL.createObjectURL(bytes.slice(0, bytes.size, 'video/mp4'));
+          film.src = localUrl;
+          heartbeat();
+        }
+        await film.play();
+      } catch (err) {
+        if (skipOpening !== finish || id !== attempt) return;
+        // Some mobile browsers require a second gesture for audible playback.
+        if (err.name !== 'NotAllowedError' || film.muted) return finish();
+        film.muted = true;
+        sound.hidden = false;
+        sync();
+      }
+    }
+    skipOpening = finish;
+    if (film.error) return finish();
+    layer.hidden = false;
+    AU.away(true);
+    film.muted = prefs.mute || prefs.music === 0;
+    try { film.volume = Math.max(0, Math.min(1, prefs.music / 100)); } catch { /* Hardware volume only. */ }
+    film.onended = film.onerror = skip.onclick = finish;
+    film.onplaying = () => layer.classList.add('is-playing');
+    film.ontimeupdate = heartbeat;
+    sound.onclick = () => {
+      film.muted = false;
+      sound.hidden = true;
+      skip.focus({ preventScroll: true });
+      sync();
+    };
+    document.addEventListener('visibilitychange', sync);
+    upright?.addEventListener('change', sync);
+    skip.focus({ preventScroll: true });
+    sync();
+  }
+
   function insertCartridge() {
     if (S.inserting || S.screen !== 'first-run') return;
     S.inserting = true;
+    $('#app').inert = true;
+    const file = prepareOpening($('#opening-film'));
     const calm = still.matches;
     const tv = $('#tv'), props = $('.props');
     AU.unlock();
@@ -651,7 +745,8 @@
       tv.classList.add('power');
     });
     if (!calm) later('ins2', 1900, zoomIntoTv);
-    later('ins3', calm ? 1200 : 2750, () => {
+    later('ins3', calm ? 1200 : 2750, () => playOpening(file, () => {
+      $('#app').inert = false;
       S.inserting = false;
       if (S.screen !== 'first-run') return;
       go('home', { instant: true, attract: true });
@@ -661,7 +756,7 @@
         tv.classList.remove('power');
         props.classList.remove('insert');
       });
-    });
+    }));
   }
   async function chooseRom() {
     // Browser pickers report selections via rom-result and may close silently.
@@ -1508,6 +1603,9 @@
     phaseChange(prev, snap);
     seatMoves(snap);
     readyCleared(prev, snap);
+    const plan = $('#ov-plan');
+    if (!plan.hidden && (snap.phase !== 'lobby' || S.mySeat !== plan.dataset.seat ||
+        String(matchOf(snap.rules)[S.mySeat]) !== plan.dataset.team)) closeOverlay(plan);
     const picker = $('#ov-team');
     if (!picker.hidden && (snap.phase !== 'lobby' || S.mySeat !== picker.dataset.seat)) closeOverlay(picker);
     const pitches = $('#ov-pitch');
@@ -1548,7 +1646,7 @@
     forgetRoom();
     vsClose(true);
     if (S.match && (S.match.phase !== 'ended' || p?.launcher)) closeMatch();
-    for (const id of ['#ov-team', '#ov-pitch']) if (!$(id).hidden) closeOverlay($(id));
+    for (const id of ['#ov-team', '#ov-pitch', '#ov-plan']) if (!$(id).hidden) closeOverlay($(id));
     if (window.NSR_WEB && p?.launcher) { go('home'); return; }
     toast(reason, 'bad');
     if (S.screen === 'room') go('browse');
@@ -1572,9 +1670,10 @@
     S.enteredByMe = false;
     if (!moved || (seat !== 'home' && seat !== 'away') || snap.phase !== 'lobby') return;
     const fav = favouriteTeam(), mt = matchOf(snap.rules);
-    if ((seat === 'home' ? mt.home : mt.away) === fav) return;
+    const plan = window.NSR_PLANS.preferred(fav);
+    if (mt[seat] === fav && (snap.rules[seat + 'Plan'] ?? window.NSR_PLANS.defaultPlan) === plan) return;
     S.teamChangeAt = performance.now();
-    quietly(call('lobby_team', { team: fav }));
+    quietly(call('lobby_team', { team: fav, plan }));
   }
 
   /* The room clears both players' Ready when the teams or the pitch change; say why, unless it was this player. */
@@ -1583,8 +1682,12 @@
     const was = prev.members.find((m) => m.id === prev.you), now = snap.members.find((m) => m.id === snap.you);
     if (!was || !now || !was.ready || now.ready || was.seat !== now.seat) return;
     const a = matchOf(prev.rules), b = matchOf(snap.rules);
-    if (a.home === b.home && a.away === b.away && a.ground === b.ground) return;
     if (performance.now() - S.teamChangeAt < 3000) return;
+    if (a.home === b.home && a.away === b.away && a.ground === b.ground) {
+      if (prev.rules.homePlan !== snap.rules.homePlan || prev.rules.awayPlan !== snap.rules.awayPlan)
+        toast('Game plan changed. Ready up again!', 'info');
+      return;
+    }
     toast('The match is now ' + fixture(b) + '. Get ready again!', 'info');
   }
 
@@ -1727,6 +1830,33 @@
     ];
   }
 
+  async function openGamePlan(inRoom) {
+    // World League and the browser already have the verified cartridge.
+    // Native LAN uses the same local bridge on first open and keeps just the faces.
+    const squad = window.NSR_SQUAD;
+    if (!window.NSR_WEB && !window.__NSR_MOCK__ && !squad.ready()) {
+      const bytes = await quietly(call('league_cartridge'));
+      if (!bytes || S.screen !== (inRoom ? 'room' : 'browse') || topOverlay()) return;
+      squad.load(bytes);
+    }
+    const seat = inRoom ? S.mySeat : '';
+    if (inRoom && (S.room?.phase !== 'lobby' || !['home', 'away'].includes(seat))) return;
+    const team = inRoom ? matchOf(S.room.rules)[seat] : favouriteTeam();
+    const plans = window.NSR_PLANS;
+    const initial = inRoom ? S.room.rules[seat + 'Plan'] ?? plans.defaultPlan : plans.preferred(team);
+    const el = $('#ov-plan'), cancel = () => closeOverlay(el);
+    plans.edit(team, seat, initial, cancel, plan => {
+      cancel();
+      if (inRoom && (S.room?.phase !== 'lobby' || S.mySeat !== seat || matchOf(S.room.rules)[seat] !== team)) return;
+      plans.remember(team, plan);
+      if (inRoom && plan !== initial) {
+        S.teamChangeAt = performance.now();
+        call('lobby_team', { team, plan }).catch(e => toast(String(e), 'error'));
+      } else if (!inRoom) toast(teamInfo(team).name + ' game plan saved.', 'info');
+    });
+    openOverlay(el, { cancel });
+  }
+
   function openTeamPicker(seat) {
     const r = S.room;
     if (!r) return;
@@ -1753,7 +1883,7 @@
     const mt = matchOf(r.rules);
     if ((seat === 'home' ? mt.home : mt.away) === i) return;
     S.teamChangeAt = performance.now();
-    quietly(call('lobby_team', { team: i }));
+    quietly(call('lobby_team', { team: i, plan: window.NSR_PLANS.preferred(i) }));
   }
 
   /* The host's choice of ground: six cards, one for each pitch (a change asks both players to get ready again). */
@@ -1905,6 +2035,8 @@
 
     const ready = $('#ready-btn');
     const seated = !!(v.me && v.me.seat !== 'bench');
+    $('#room-plan').hidden = !seated;
+    $('#room-plan').disabled = r.phase !== 'lobby';
     const readyNow = !!(v.me && v.me.ready);
     ready.disabled = !!r.ai || !seated || r.phase !== 'lobby';
     ready.setAttribute('aria-checked', String(readyNow));
@@ -2411,6 +2543,14 @@
   const QUIET_KEYS = /^(Tab|Shift|Control|Alt|Meta|AltGraph|CapsLock|NumLock|ScrollLock|ContextMenu|F\d+|Unidentified)$/;
 
   function onKeyDown(e) {
+    if (skipOpening) {
+      if (QUIET_KEYS.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target === $('#opening-sound') && (e.key === 'Enter' || e.key === ' ')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) skipOpening();
+      return;
+    }
     if (window.NSR_WEB?.arena?.busy()) return;
     setInput('keys');
     AU.unlock();
@@ -2531,6 +2671,12 @@
       setInput('pad');
       S.untouched = false;
       S.idleAt = now;
+    }
+    if (S.inserting) {
+      if (skipOpening && (edge(0) || edge(1) || edge(9))) skipOpening();
+      GP.prev = down;
+      GP.dir = dir;
+      return;
     }
     if (S.screen === 'home' && S.attract && !topOverlay() && !$('#footer').contains(document.activeElement) && (edge(0) || edge(1) || edge(9))) {
       AU.unlock();
@@ -2706,7 +2852,10 @@
     $('#scr-home').addEventListener('click', () => { if (S.attract) pressStart(); });
     $('#mi-kickoff').addEventListener('click', () => play(false));
     $('#mi-continue').addEventListener('click', () => play(true));
-    $('#mi-online').addEventListener('click', () => go('browse'));
+    $('#mi-online').addEventListener('click', () => {
+      if (window.NSR_WEB) window.NSR_WEB.account.online(() => go('browse'));
+      else go('browse');
+    });
     $('#mi-settings').addEventListener('click', () => go('settings'));
     $('#mi-controls').addEventListener('click', () => go('controls'));
     $('#mi-quit').addEventListener('click', () => quietly(call('quit')));
@@ -2806,6 +2955,8 @@
     $('#join-btn').addEventListener('click', () => joinRoom($('#join-target').value));
 
     $('#leave-btn').addEventListener('click', leaveRoom);
+    $('#fav-plan').addEventListener('click', () => openGamePlan(false));
+    $('#room-plan').addEventListener('click', () => openGamePlan(true));
     $('#team-cancel').addEventListener('click', () => closeOverlay($('#ov-team')));
     $('#pitch-cancel').addEventListener('click', () => closeOverlay($('#ov-pitch')));
     $('#room-code').addEventListener('click', copyCode);
@@ -2924,10 +3075,14 @@
           location.assign('world/index.html');
         };
         $('#scr-browse .tag--lan').after(world);
+        const account = h('button', {class:'linkbtn world-account', text:'Sign in'});
+        account.title = 'World League account and cloud saves';
+        account.onclick = () => location.assign('world/index.html#account');
+        $('#credits-btn').after(account);
       }).catch(() => {});
     }
     window.NSR_WEB?.setupArena({
-      commit:commitName,notify:text=>toast(text,'bad'),
+      commit:commitName,home:()=>go('home'),refresh:refreshSettings,notify:text=>toast(text,'bad'),
       extend:()=>clearTimeout(S.matchTimer),
       finish:()=>{if(S.match?.phase==='ended')closeMatch();}
     });
@@ -2975,7 +3130,7 @@
 
     S.booted = true;
     const desktopLeague = window.NSR_WEB && window.__TAURI__;
-    const first = !status || status.rom === 'missing' ? 'first-run' : S.room ? 'room' : desktopLeague ? 'browse' : SCREENS[mock.start] ? mock.start : 'home';
+    const first = !status || status.rom === 'missing' ? 'first-run' : S.room ? 'room' : desktopLeague ? (location.hash === '#account' ? 'home' : 'browse') : SCREENS[mock.start] ? mock.start : 'home';
     const wantSplash = !desktopLeague && (!window.__NSR_MOCK__ || mock.scenario === 'splash');
     loadMedia(first);
     const reveal = () => {
@@ -2984,7 +3139,8 @@
         trackResult(null, S.room);
         seatMoves(S.room);
       }
-      go(first, { instant: true, attract: first === 'home' && !mock.menu });
+      go(first, { instant: true, attract: first === 'home' && !desktopLeague && !mock.menu });
+      if (desktopLeague) void window.NSR_WEB.account.open();
       if (first === 'home') {
         crtOn();
         AU.sfx('power-on', { gain: 0.5 });

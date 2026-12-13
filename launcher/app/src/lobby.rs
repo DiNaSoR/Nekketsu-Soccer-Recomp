@@ -176,11 +176,15 @@ pub fn rules_of(settings: &crate::settings::Settings) -> Rules {
         home_team: favourite,
         away_team: if favourite == 1 { 0 } else { 1 },
         ground: 0,
+        ..Rules::default()
     }
 }
 
 /// Teams and pitch the game has (contract §6).
 fn check_match(rules: &Rules) -> Result<(), String> {
+    if !nsr_lobby::valid_plan(rules.home_plan) || !nsr_lobby::valid_plan(rules.away_plan) {
+        return Err("Invalid game plan.".into());
+    }
     for (what, value, count) in [("home team", rules.home_team, TEAMS), ("away team", rules.away_team, TEAMS), ("pitch", rules.ground, GROUNDS)] {
         if u32::from(value) >= u32::from(count) {
             return Err(format!("There is no {what} {value} (0 to {}).", count - 1));
@@ -437,7 +441,10 @@ pub fn rules(shared: &Shared, mut rules: Rules) -> Result<(), String> {
 }
 
 /// The team of the player's seat: Home picks the home team, Away the away team.
-pub fn team(shared: &Shared, team: u8) -> Result<(), String> {
+pub fn team(shared: &Shared, team: u8, plan: Option<u32>) -> Result<(), String> {
+    if plan.is_some_and(|p| !nsr_lobby::valid_plan(p)) {
+        return Err("Invalid game plan.".into());
+    }
     if team >= TEAMS {
         return Err(format!("There is no team {team} (0 to {}).", TEAMS - 1));
     }
@@ -447,7 +454,7 @@ pub fn team(shared: &Shared, team: u8) -> Result<(), String> {
                 return Err("Take the Home or the Away seat to pick a team.".into());
             }
         }
-        s.set_team(team);
+        if let Some(p) = plan { s.set_lineup(team, p); } else { s.set_team(team); }
         Ok(())
     })
 }

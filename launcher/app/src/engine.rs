@@ -93,7 +93,10 @@ pub fn offline_args(s: &Settings, go_on: bool, intro: Option<&str>) -> Vec<Strin
 /// the engine goes straight to that kick-off and ends the session at full time); no place, no intro.
 pub fn online_args(s: &Settings, cartridge: &str, rules: &nsr_lobby::Rules) -> Vec<String> {
     let [screen, motion] = view(s);
-    let matchup = format!("{},{},{}", rules.home_team, rules.away_team, rules.ground);
+    let mut matchup = format!("{},{},{}", rules.home_team, rules.away_team, rules.ground);
+    if rules.home_plan != nsr_lobby::DEFAULT_PLAN || rules.away_plan != nsr_lobby::DEFAULT_PLAN {
+        matchup.push_str(&format!(":{}:{}", rules.home_plan, rules.away_plan));
+    }
     [cartridge, "--view", screen, "--motion", motion, "--sprites", sprites(s), "--pace", pace(rules.remove_slowdown), "--match", &matchup]
         .map(str::to_string)
         .into()

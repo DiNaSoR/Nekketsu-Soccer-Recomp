@@ -1,6 +1,7 @@
 // Web implementation of the launcher command/event interface. This is a separate
 // entry point so the Windows release still uses Tauri, including its LAN rooms.
 import * as player from './play.mjs';
+import {createAccount} from './account.mjs';
 import {arena} from './arena.mjs';
 import {matchSpeed,matchSpeeds} from './engine.mjs';
 import {connect,roomCode} from './net.mjs';
@@ -41,11 +42,12 @@ function displayOptions() {
 }
 function store(value) {
   options=structuredClone(value);
-  try { localStorage.setItem(key,JSON.stringify(value)); } catch {}
+  if(!account.user)guestName=options.netplay.name;
+  try { localStorage.setItem(key,JSON.stringify({...value,netplay:{...value.netplay,name:guestName}})); } catch {}
   return options;
 }
 
-function savedGame(data) {
+function savedGame(data,slot='continue') {
   return new Promise((resolve,reject)=>{
     const db=indexedDB.open('nsr-local',1);
     let tx,expired=false;
@@ -67,7 +69,7 @@ function savedGame(data) {
         if (expired) return;
         tx=db.result.transaction('game',data?'readwrite':'readonly');
         const games=tx.objectStore('game');
-        const req=data?games.put(data,'continue'):games.get('continue');
+        const req=data?games.put(data,slot):games.get(slot);
         tx.oncomplete=()=>{ clearTimeout(timer); resolve(req.result); };
         tx.onabort=()=>fail(tx.error);
       } catch (error) { fail(error); }
@@ -75,6 +77,26 @@ function savedGame(data) {
     };
   });
 }
+let launcher,guestName=options.netplay.name;
+const account=createAccount({
+  rom:()=>rom,disk:savedGame,options:displayOptions,
+  show(save){
+    state=save;
+    const changed=status.hasPlace!==!!save;
+    status.hasPlace=!!save;
+    if(changed && rom)emit('status',status);
+  },
+  notify:text=>launcher?.notify(text),
+  identity(player,exit){
+    if(exit)return launcher?.home();
+    options.netplay.name=player?.name||guestName;
+    launcher?.refresh();
+  }
+});
+function checkpoint(){void account.checkpoint(player.checkpoint);}
+setInterval(checkpoint,60000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)checkpoint();});
+
 // Keep a real file control in the page while the phone switches to Files.
 const fileInput=document.createElement('input');
 fileInput.type='file';
@@ -88,14 +110,11 @@ const picker=cartridgePicker(fileInput,text=>{
 },({payload,...result})=>{
   if (result.ok) {
     rom=payload;
+    window.NSR_SQUAD.load(rom);
     status.rom='ready';
-    // A save is optional. Launch even if the browser never opens IndexedDB.
-    if (!state) savedGame().then(save=>{
-      if (!save || rom!==payload || state) return;
-      state=save;
-      status.hasPlace=true;
-      emit('status',status);
-    }).catch(()=>{});
+    player.prepareEngine().catch(()=>{});
+    // Read the player's slot in parallel with cartridge insertion and the opening.
+    void account.cartridge();
   }
   emit('rom-result',result);
 });
@@ -164,8 +183,10 @@ function dispatch(m) {
 }
 async function enter(host,code,roomName,listed=false,extra={}) {
   if (!rom || socket) throw new Error('Choose a game and leave your current room first.');
+  if(!extra.ticket)extra={...extra,pass:await account.pass('room')};
+  if (!rom || socket) throw new Error('Another room is already open.');
   const {name,team}=options.netplay;
-  socket=await connect(ROOMS,host,code,{name,team,roomName,listed,build:BUILD,speed:matchSpeed(options),...extra},dispatch);
+  socket=await connect(ROOMS,host,code,{name,team,plan:window.NSR_PLANS.preferred(team),roomName,listed,build:BUILD,speed:matchSpeed(options),...extra},dispatch);
   return {addresses:[]};
 }
 
@@ -331,6 +352,7 @@ async function invoke(cmd,a={}) {
     case 'quit':
       if (window.__TAURI__) return location.replace('../index.html');
       rom=null;
+      window.NSR_SQUAD.load(null);
       fileInput.value='';
       $('rom-msg').textContent='';
       $('tv').classList.remove('accepted');
@@ -342,11 +364,11 @@ async function invoke(cmd,a={}) {
       return;
     case 'play':
       if (!rom) throw new Error('Choose a cartridge first.');
+      await account.ready();
+      if (a.resume && !state)throw new Error('No save available for this player.');
       return player.play(rom,displayOptions(),a.resume?state:null,null,null,async (data,error)=>{
         if (data) {
-          state=data;
-          status.hasPlace=true;
-          try { await savedGame(data); }
+          try { await account.save(data); }
           catch { error='Your save is available in this tab only.'; }
         }
         emit('engine-exited',{online:false,code:0});
@@ -393,6 +415,7 @@ padMenu.onclick=()=>{
 // Expose the optional DualSense touchpad click to the same binding UI.
 window.NSR_KEYS.BUTTONS.push('touchpad');
 window.NSR_WEB={
+  account,checkpoint,
   core:{invoke},event:{listen:(name,cb)=>handlers.set(name,cb)},
   pads,stick,matchSpeeds,
   saveSpeed(speed) { store({...options,speed,removeSlowdown:true}); },
@@ -409,11 +432,12 @@ window.NSR_WEB={
   get playing(){return portrait.matches || player.active() || league?.busy();},
   get arena(){return league;},
   setupArena(app){
+    launcher=app;
     const warning=document.createElement('strong');
     warning.id='link-warning';warning.hidden=true;
     document.querySelector('.room-actions').prepend(warning);
     league=arena({
-      ...app,options:displayOptions,rooms:()=>publicRooms,send:type=>invoke(type),
+      ...app,account,options:displayOptions,rooms:()=>publicRooms,send:type=>invoke(type),
       highlights:player.highlights,watch:player.watch,
       join:async ({room,ticket,slot})=>{
         await enter(false,room,'',false,ticket?{ticket,slot}:{});
@@ -421,7 +445,7 @@ window.NSR_WEB={
       },
       practice:done=>{
         const homeTeam=options.netplay.team,awayTeam=(homeTeam+1)%5;
-        const rules={homeTeam,awayTeam,ground:0,speed:125,removeSlowdown:true};
+        const rules={homeTeam,awayTeam,homePlan:window.NSR_PLANS.preferred(homeTeam),ground:0,speed:125,removeSlowdown:true};
         const ai={name:'Ren',style:'counter',level:'Normal',seat:'away',team:awayTeam};
         return player.play(rom,displayOptions(),null,{practice:true,ai,slot:0,rules},()=>{},
           (_,error,exit)=>done(exit==='practice-over'));
@@ -447,7 +471,7 @@ const label=$('mi-quit').querySelector('.mi-label');
 label.dataset.px='EJECT';
 label.textContent='Eject';
 $('mi-online').dataset.help='Join an open room, host a match or challenge an AI captain.';
-document.querySelector('.privacy').lastChild.textContent='Your ROM stays in this tab. Saves and settings are stored in this browser.';
+document.querySelector('.privacy').lastChild.textContent='Your ROM stays on this device. Sign in to sync saves and play online.';
 document.querySelector('.drop-lead').textContent='Use your own .nes file';
 document.querySelector('.tag--lan').textContent='Players + AI';
 document.querySelector('#rooms-h .sr').textContent='Open rooms';
@@ -473,7 +497,10 @@ if (window.__TAURI__) {
   label.textContent='Return';
   try {
     rom=new Uint8Array(await window.__TAURI__.core.invoke('league_cartridge'));
+    window.NSR_SQUAD.load(rom);
     status.rom='ready';
+    player.prepareEngine().catch(()=>{});
+    void account.cartridge();
   } catch {
     location.replace('../index.html');
   }

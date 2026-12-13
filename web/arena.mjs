@@ -21,10 +21,6 @@ const teams=[
 ];
 const divisions=[[0,'Bronze','#ffab79'],[1100,'Silver','#cbdeff'],[1250,'Gold','#ffd448'],[1450,'Diamond','#40f5ff'],[1650,'Legend','#ff73b8']];
 const division=rating=>divisions.filter(([n])=>rating>=n).at(-1);
-const saveKey='nsr.league.account.v1';
-function token(){try{return localStorage.getItem(saveKey)||'';}catch{return '';}}
-function store(value){try{if(value)localStorage.setItem(saveKey,value);else localStorage.removeItem(saveKey);return token()===value;}catch{return false;}}
-function key(){return Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');}
 function dialog(id,cls,html){
   const el=node('dialog','arena-panel '+cls);el.id=id;el.innerHTML=html;
   document.body.append(el);return el;
@@ -61,7 +57,7 @@ export function arena(api){
   winRow.append(finalReel,again);
   document.querySelector('.final-actions').after(winRow);
   const body=$('league-body'),season=$('season');
-  let tab,ws,me,board,pending,queue,warm=false,rankPending=false,delay,elapsed,timeout,clock;
+  let tab,ws,me,board,queue,warm=false,rankPending=false,delay,elapsed,timeout,clock;
   const say=text=>$('league-line').textContent=text;
   function closeSocket(){
     clearTimeout(timeout);clearInterval(clock);
@@ -75,7 +71,12 @@ export function arena(api){
     timeout=setTimeout(()=>fail('Could not reach the league. Try again.'),12000);
     clock=setInterval(()=>{if(performance.now()-last>19000)fail('Connection lost. Try again.');},3000);
     server.onclose=()=>fail('Connection lost. Try again.');
-    server.onopen=()=>command(m);
+    server.onopen=async()=>{
+      try{
+        const pass=m.type==='board'?undefined:await api.account.pass('league');
+        if(server===ws)command({...m,pass});
+      }catch(e){if(server===ws)fail(e.message);}
+    };
     server.onmessage=e=>{
       if(server!==ws)return;
       last=performance.now();
@@ -85,14 +86,10 @@ export function arena(api){
       if(msg.type==='error')return fail(msg.text);
       if(msg.type==='board'){
         board=msg;
-        if(pending && msg.me){
-          if(!store(pending)){
-            say('Browser storage is unavailable. Save your account key now.');
-            recovery(pending);pending=null;return;
-          }
-          pending=null;
+        if(msg.current===msg.season){
+          me=msg.me;
+          if(me)api.account.update(me);
         }
-        if(msg.current===msg.season)me=msg.me;
         season.replaceChildren(...msg.seasons.map(s=>new Option(s,s,false,s===msg.season)));
         render();
       }
@@ -103,7 +100,6 @@ export function arena(api){
     };
   }
   function fail(text){
-    pending=null;
     closeSocket();
     if(queue){
       cancel();
@@ -114,15 +110,15 @@ export function arena(api){
     }
   }
   function dismiss(){
-    closeSocket();hub.close();pending=null;rankPending=false;
+    closeSocket();hub.close();rankPending=false;
     $('league-body').replaceChildren();
   }
   function open(which,rank=false){
-    closeSocket();pending=null;
+    closeSocket();
     tab=which;rankPending=rank;me=null;board=null;
     if(!hub.open)hub.showModal();
     render();
-    if(which!=='skills')contact(token()?{type:'login',key:token()}:{type:'board'});
+    if(which!=='skills')contact({type:api.account.user?'login':'board'});
   }
   function avatarChoices(target,onChoose){
     const picks=node('div','avatar-choices');
@@ -133,24 +129,6 @@ export function arena(api){
     });
     function update(){[...picks.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(i===target)));}
     update();return picks;
-  }
-  function recovery(value){
-    const box=node('section','league-auth');
-    box.append(node('h2','',value?'Account key':'Sign in'),node('p','',value?
-      'Keep this private. Anyone with this key can use your account. Save it to sign in on another device.':
-      'Paste the account key you saved on your other device.'));
-    const field=node('input','league-input');field.value=value||'';field.readOnly=!!value;
-    field.autocomplete='off';field.spellcheck=false;field.type=value?'text':'password';field.maxLength=64;
-    field.setAttribute('aria-label','Account key');box.append(field);
-    if(value){
-      box.append(button('Copy key',async()=>{field.select();try{await navigator.clipboard.writeText(value);say('Key copied.');}catch{say('Select and copy the key.');}}));
-      if(token())box.append(button('Sign out on this device',()=>{store('');open('profile');}));
-    }else box.append(button('Sign in',()=>{
-      if(!/^[a-f0-9]{64}$/.test(field.value.trim()))return say('Enter all 64 characters.');
-      pending=field.value.trim();contact({type:'login',key:pending});
-    }));
-    box.append(button('Back',()=>open('profile')));
-    body.replaceChildren(box);field.focus();
   }
   function profilePage(edit=false){
     const own=me && !edit;
@@ -176,20 +154,20 @@ export function arena(api){
       }
       info.append(name,badge,grid);
       row.append(button('Play ranked',()=>{dismiss();start(true);},'btn btn--small btn--gold'),
-        button('Edit',()=>profilePage(true)),button('Account key',()=>recovery(token())));
+        button('Edit',()=>profilePage(true)),button('My progress',()=>{dismiss();api.account.open();}));
       say('Ranked matches only. A new season starts each month at 00:00 UTC.');
+    }else if(!me){
+      info.append(node('h2','','Player account'));
+      row.append(button('Sign in',()=>{dismiss();api.account.online(()=>open('profile'));},'btn btn--gold'));
     }else{
       const input=node('input','league-input');
       input.value=me?.name||$('name').value||'Player';input.maxLength=16;input.setAttribute('aria-label','Public player name');
-      info.append(node('h2','',edit?'Edit player':'Choose your captain'),input,avatarChoices(selected,set));
-      row.append(button(edit?'Save profile':'Create profile',()=>{
+      info.append(node('h2','','Edit player'),input,avatarChoices(selected,set));
+      row.append(button('Save profile',()=>{
         if(!input.value.trim())return say('Enter a player name.');
-        pending=edit?token():key();
-        contact({type:edit?'edit':'create',name:input.value,avatar:selected,key:pending});
+        contact({type:'edit',name:input.value,avatar:selected});
       },'btn btn--small btn--gold'));
-      if(!edit)row.append(button('Sign in',()=>recovery()));
-      info.append(node('p','','Your player name, avatar and season stats are public. Save your private account key to play on other devices.'));
-      if(rankPending)say('Create a profile or sign in to play ranked.');
+      info.append(node('p','','Your player name, avatar and season stats are public. Your sign-in username stays the same.'));
     }
     info.append(row);
   }
@@ -244,7 +222,7 @@ export function arena(api){
   }
   async function start(ranked){
     if(queue)return;
-    if(ranked&&!token())return open('profile',true);
+    if(!api.account.user)return api.account.online(()=>start(ranked));
     queue={ranked,at:Date.now()};
     const current=queue;
     try{await api.commit();}catch{cancel();api.notify('Check your player name.');return;}
@@ -267,7 +245,7 @@ export function arena(api){
       }
     };
     elapsed=setInterval(look,350);
-    delay=setTimeout(()=>contact({type:'search',team,name,ranked,...(ranked?{key:token()}:{})}),ranked?0:1250);
+    delay=setTimeout(()=>contact({type:'search',team,name,ranked,plan:window.NSR_PLANS.preferred(team)}),ranked?0:1250);
   }
   $('cancel-search').onclick=cancel;hunt.oncancel=cancel;
   $('warmup').onclick=async()=>{
@@ -287,7 +265,7 @@ export function arena(api){
   // Require a neutral pad when opening one to avoid reusing the opening press.
   let prev='',nextRepeat=0;
   function padDialog(){
-    const panel=reelOpen()?$('reel'):hub.open?hub:hunt.open?hunt:null;
+    const panel=api.account.panel.open?api.account.panel:reelOpen()?$('reel'):hub.open?hub:hunt.open?hunt:null;
     if(!panel)return;
     requestAnimationFrame(padDialog);
     const web=window.NSR_WEB;
@@ -313,13 +291,13 @@ export function arena(api){
     }
     items[at<0?0:(at+items.length+step)%items.length]?.focus();
   }
-  for(const panel of [hub,hunt,$('reel')]){
+  for(const panel of [api.account.panel,hub,hunt,$('reel')]){
     new MutationObserver(()=>{if(panel.open){prev=null;requestAnimationFrame(padDialog);}})
       .observe(panel,{attributes:true,attributeFilter:['open']});
   }
   window.addEventListener('pagehide',()=>{cancel();dismiss();});
   return {
-    cancel, busy:()=>hub.open||hunt.open||reelOpen(),
+    cancel, busy:()=>api.account.panel.open||hub.open||hunt.open||reelOpen(),
     room(r){
       const voted=r.votes?.includes(r.you);
       const available=r.phase==='lobby' && r.matchesPlayed && r.members.length===2 && r.members.every(m=>m.seat!=='bench');

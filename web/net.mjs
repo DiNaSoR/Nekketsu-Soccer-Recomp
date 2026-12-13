@@ -7,6 +7,7 @@ export class Link {
     this.frame = this.next = 0;
     this.confirmed = this.lastRemote = 0;
     this.history = [];
+    this.correcting = null; // next frame to replay if we yielded to the browser
     this.over = false;
     this.score = -1;
     this.rollback = start.rules.mode==='rollback';
@@ -21,6 +22,7 @@ export class Link {
     this.send(this.pause ? {type:'resume',id:this.pause.id} : {type:'pause'});
   }
   receive(msg) {
+    if (msg.epoch!=null && msg.epoch!==this.start.epoch) return;
     if (msg.type==='pause') {
       this.pending=false;
       this.pause={...msg,ready:false,parked:false};
@@ -66,33 +68,56 @@ export class Link {
     ++this.confirmed;
     if (entry.hash!==null) this.send({type:'digest',frame:this.confirmed,hash:entry.hash});
   }
-  reconcile(engine) {
+  reconcile(engine, deadline=Infinity) {
     const h=this.history;
-    // The room may have stopped accepting inputs while this peer ran ahead.
+    // The engine may be part way through a correction when a pause arrives.
+    let cursor=this.correcting ?? this.frame;
     if (this.pause && this.frame>this.pause.frame) {
       this.frame=this.pause.frame;
+      for(let j=this.frame-this.confirmed;j<h.length;j++)this.director?.discard?.(h[j].shot);
       h.length=this.frame-this.confirmed;
-      if (!engine.rewindFrame(this.frame)) throw new Error('Missed pause frame.');
+      if(cursor>this.frame){
+        if (!engine.rewindFrame(this.frame)) throw new Error('Missed pause frame.');
+        cursor=this.frame;
+      }
     }
+    this.correcting=null;
     const count=Math.min(h.length,this.theirs.length);
-    if (!count) return;
-    // Batch all arrivals into one correction. Neither draw nor play audio for
-    // replayed frames. Never publish a checksum from a predicted timeline.
+    if (!count) return true;
+    // New arrivals can correct a previously predicted prefix even while the
+    // suffix is in progress. Never compare or confirm the stale suffix.
+    const done=cursor-this.confirmed;
     let i=0;
-    while (i<count && h[i].remote===this.theirs[i]) ++i;
-    if (i<count) {
-      if (!engine.rewindFrame(this.confirmed+i)) throw new Error('Missed rollback frame.');
+    while (i<count && i<done && h[i].remote===this.theirs[i]) ++i;
+    if (i<count || done<h.length) {
+      if(i<done && i<count){
+        if(!engine.rewindFrame(this.confirmed+i)) throw new Error('Missed rollback frame.');
+      } else i=done;
       for (;i<h.length;i++) {
         const remote=this.theirs[Math.min(i,count-1)];
+        this.director?.discard?.(h[i].shot);
         h[i]=this.simulate(engine,this.confirmed+i,h[i].local,remote,i>=count,i+1<h.length);
+        if (i+1<h.length && deadline!==Infinity && performance.now()>=deadline) {
+          this.correcting=this.confirmed+i+1;
+          return false;
+        }
       }
     }
     for (i=0;i<count;i++) this.confirm(h[i]);
     h.splice(0,count);
     this.theirs.splice(0,count);
+    return true;
   }
-  advance(engine, buttons) {
-    if (this.history.length) this.reconcile(engine);
+  advance(engine, buttons, skipPicture=false, deadline=Infinity) {
+    if (this.over)return 0;
+    // Launch the packet before potentially expensive corrections. mine keeps
+    // the exact submitted mask if the same display frame has to be retried.
+    while (this.mine.length<=this.start.rules.inputDelay && (!this.pause || this.next<this.pause.frame)) {
+      this.send({type:'input',frame:this.next,pad:buttons});
+      ++this.next;
+      this.mine.push(buttons);
+    }
+    if (this.history.length && !this.reconcile(engine,deadline)) return null;
     if (this.over)return 0;
     if (this.pause && this.frame===this.pause.frame) {
       if (!this.pause.parked && this.confirmed===this.frame) {
@@ -101,13 +126,13 @@ export class Link {
       }
       return null;
     }
-    while (this.mine.length <= this.start.rules.inputDelay && (!this.pause || this.next<this.pause.frame)) {
-      this.send({type:'input',frame:this.next++,pad:buttons});
-      this.mine.push(buttons);
-    }
     const predict=!this.theirs.length;
     if (predict && (!this.rollback || this.pause || this.history.length>=engine.historySize())) return null;
-    const entry=this.simulate(engine,this.frame,this.mine.shift(),predict?this.lastRemote:this.theirs.shift(),predict);
+    // Keep the last displayable picture before a possible wait or pause.
+    const canContinue=this.theirs.length>1 || (this.rollback && !this.pause &&
+      this.history.length+Number(predict)<engine.historySize());
+    const entry=this.simulate(engine,this.frame,this.mine.shift(),predict?this.lastRemote:this.theirs.shift(),
+      predict,skipPicture && canContinue && (!this.pause || this.frame+1<this.pause.frame));
     ++this.frame;
     if (predict) this.history.push(entry);
     else this.confirm(entry);
@@ -128,7 +153,7 @@ export function connect(endpoint, host, code, hello, dispatch, WebSocketType = W
   const first=endpoint+(path ?? (hello.ticket?'/duel/':host?'/host/':'/join/')+code);
   return new Promise((resolve,reject)=>{
     let ws, ready=false, closed=false, seat, reconnectAt=0, timer, last=Date.now();
-    let rx=0,tx=0;
+    let rx=0,tx=0,playing=false,lastPing=last;
     const pending=[];
     const write=data=>ws.send(JSON.stringify(data));
     const send=data=>{
@@ -143,7 +168,12 @@ export function connect(endpoint, host, code, hello, dispatch, WebSocketType = W
         if(seat)return recover();
         throw new Error('Room connection interrupted.');
       }
-      write(data);
+      try { write(data); }
+      catch (err) {
+        if (!seat) throw err;
+        // The numbered message is already in pending. Replay it once on restore.
+        recover();
+      }
     };
     function close(reason){
       if(closed)return;
@@ -168,33 +198,53 @@ export function connect(endpoint, host, code, hello, dispatch, WebSocketType = W
       if(elapsed>=19500)return close('Reconnect timed out.');
       clearTimeout(timer);
       ws.onclose=ws.onmessage=ws.onerror=ws.onopen=null;
-      ws.close();
+      try { ws.close(); } catch { /* The transport is already gone. */ }
       timer=setTimeout(()=>open(true),elapsed<1500?250:900);
     }
     const heartbeat=setInterval(()=>{
-      if(reconnectAt)return;
-      if(Date.now()-last>(ready?seat?11500:35000:10000)) {
+      if(closed || reconnectAt)return;
+      const now=Date.now(),quiet=now-last;
+      // During a match, input traffic normally confirms the connection. A
+      // quiet connection gets a probe before we replace a half-open socket.
+      // Paused players get the same pong as an active player.
+      const probe=playing && seat && quiet>=1200;
+      const timeout=!ready?10000:!seat?35000:playing?4500:11500;
+      if(quiet>timeout) {
         if(ready && seat)return recover();
         return close('Room connection timed out.');
       }
-      if(ready && ws.readyState===1)send({type:'ping'});
-    },5000);
+      if (ready && ws.readyState===1 && now-lastPing>=(probe?1000:5000)) {
+        lastPing=now;
+        try { send({type:'ping'}); } catch { close('Room connection interrupted.'); }
+      }
+    },1000);
     function open(resuming){
       try{ws=new WebSocketType(resuming?endpoint+'/resume/'+code:first);}
       catch{return resuming?recover():close('Could not reach the room.');}
       if(resuming)timer=setTimeout(recover,3000);
-      ws.onopen=()=>write(resuming?{type:'resume-seat',id:seat.id,secret:seat.secret,ack:rx}:
-        {...hello,type:'hello',rollback:true,measurePing:true,recover:!ai});
+      const socket=ws;
+      ws.onopen=()=>{
+        if(closed || socket!==ws)return;
+        try { write(resuming?{type:'resume-seat',id:seat.id,secret:seat.secret,ack:rx}:
+          {...hello,type:'hello',rollback:true,measurePing:true,recover:!ai}); }
+        catch { recover(); }
+      };
       ws.onclose=event=>{
-        if(closed)return;
+        if(closed || socket!==ws)return;
         if(event.code>=4000 && event.code!==4002)return close(event.reason||'Room closed.');
         recover();
       };
-      ws.onerror=()=>{if(!ready)close('Could not reach the room server.');};
+      ws.onerror=()=>{
+        if(closed || socket!==ws)return;
+        if(!ready)close('Could not reach the room server.');
+        else if(seat)recover();
+      };
       ws.onmessage=event=>{
-        if(closed)return;
+        if(closed || socket!==ws)return;
         last=Date.now();
-        const msg=JSON.parse(event.data);
+        let msg;
+        try { msg=JSON.parse(event.data); } catch { return close('Invalid room message.'); }
+        if(!msg || typeof msg.type!=='string')return close('Invalid room message.');
         if(msg.type==='seat'){seat=msg;return;}
         if(msg.type==='restored'){
           clearTimeout(timer);
@@ -202,7 +252,8 @@ export function connect(endpoint, host, code, hello, dispatch, WebSocketType = W
             return close('Missed room updates.');
           while(pending.length && pending[0]._n<=msg.ack)pending.shift();
           reconnectAt=0;
-          for(const data of pending)write(data);
+          try { for(const data of pending)write(data); }
+          catch { return recover(); }
           dispatch({type:'connection',self:true,waiting:false});
           return;
         }
@@ -211,6 +262,8 @@ export function connect(endpoint, host, code, hello, dispatch, WebSocketType = W
           ++rx;
           while(pending.length && pending[0]._n<=msg._ack)pending.shift();
         }
+        if(msg.type==='start')playing=true;
+        if(msg.type==='end')playing=false;
         if(msg.type==='probe')return send({type:'probe-ack',seq:msg.seq});
         if(msg.type==='room' && !ready){
           ready=true;

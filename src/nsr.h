@@ -84,9 +84,10 @@ void nsr_camera_toggle(void);                        /* F4: switch between perso
 bool nsr_camera_own(void);
 void nsr_surface_frame(void);
 void nsr_surface_reset(void);
-bool nsr_pitch_view(uint32_t *out, int width, int height); /* expanded playfield, without HUD */
+bool nsr_prepare_pitch(void);
+const uint32_t *nsr_pitch_view(uint32_t *out, int width, int height, int view_width); /* expanded field, returns the 256-wide orders strip */
 #ifdef __wasm__
-enum { NSR_HISTORY = 8 };
+enum { NSR_HISTORY = 12 };
 void nsr_picture_snapshot(unsigned index, bool load);
 void nsr_goal_snapshot(unsigned index, bool load);
 #endif

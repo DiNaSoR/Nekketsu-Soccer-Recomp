@@ -51,6 +51,7 @@ pub(crate) enum ClientMsg {
     Seat { seat: Seat },
     Ready { ready: bool },
     Team { team: u8 },
+    Lineup { team: u8, plan: u32 },
     Chat { text: String },
     Rules { rules: Rules },
     Kick { member: u32 },
