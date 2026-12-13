@@ -10,3 +10,11 @@ rom/
 media_tools.md
 .wrangler/
 .playwright-cli/
+/output/
+/package/*.mp3
+/media/**/*.png.json
+/media/intro/
+/media/intro-90s/
+/media/intro-arcade/
+/media/intro-song/
+/media/suno-kunio-30s/
